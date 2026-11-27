@@ -289,6 +289,13 @@ async function appTests(browser){
     updTask('e1', {postponed:null, carriedSince:null}); return r; });
   check('fix_tally', x.p===3 && x.cs===addDays(today(),-5), x);
   await synced(ep); await vp.evaluate(()=>syncRun('prueba')); await synced(vp);
+  /* v0.40.3 (Enric's log of 27 November): at start the task keys are not in memory and two pulls need them at once; the second waited for
+     nothing and failed the pass («Las claves del equipo no están todavía en este dispositivo») */
+  x=await vp.evaluate(async()=>{ SHK.raw.clear(); SHK.key.clear(); TM.priv=null; TM.keyP=null;
+    const ids=[...new Set(DB.shareMembers.filter(m=>m&&m.userId===shMe()&&m.key).map(m=>m.taskId))];
+    const r=await Promise.allSettled([shKeysFor(null, ids), shKeysFor(null, ids)]);
+    return {n:ids.length, st:r.map(o=>o.status), err:r.filter(o=>o.status==='rejected').map(o=>String(o.reason&&o.reason.message||o.reason)), keys:ids.filter(id=>SHK.key.has(id)).length}; });
+  check('fix_keys_race', x.n>0 && x.st.every(s=>s==='fulfilled') && x.keys===x.n, x);
   // Víctor postpones it (a later day): an event by him
   await vp.evaluate(d=>{ const t=task('e1'); updTask('e1', dayPatch(t, d)); }, D4); await synced(vp);
   check('event_later', (fake.sharedEvents||[]).some(e=>e.kind==='later'&&e.actor_id===UV.uid), fake.sharedEvents);

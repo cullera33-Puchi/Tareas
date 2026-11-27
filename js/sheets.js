@@ -252,9 +252,9 @@ function addSheet(projectId){
     // Decision 28b: a typed title or a pasted list not yet added asks before the sheet goes
     sheetGuard=()=>{ const n=st.lines?many().length:(inp.value.trim()?1:0); if(!n) return null;
       return {title:n>1?'Las tareas no se han añadido.':'La tarea no se ha añadido.', label:n>1?'Descartar tareas':'Descartar tarea', field:inp}; };
-    const finish=()=>{ closeSheet(); if(!st.added) return; const tm=st.fromHoy&&forTomorrow(st.dates); toast(st.added===1?(tm?'Añadida para '+forTomorrowText():'Tarea añadida'):st.added+' tareas añadidas'+(tm?' para '+forTomorrowText():'')); }; // the evening rule: not in the list behind
+    const finish=()=>{ closeSheet(); if(!st.added) return; const tm=st.fromHoy&&forTomorrow(st.dates); toast(st.added===1?(tm?'Añadida para '+forTomorrowText(st.dates):'Tarea añadida'):st.added+' tareas añadidas'+(tm?' para '+forTomorrowText(st.dates):'')); }; // the evening rule: not in the list behind
     const createList=()=>{ const ls=many(); if(!ls.length){ st.lines=null; draw(); inp.focus(); return; } const ids=addMany(ls, base()); st.added=0; closeSheet(); renderAnimated();
-      log('info','Tareas creadas desde una lista', {n:ids.length}); const tm=st.fromHoy&&forTomorrow(ids.map(i=>(task(i)||{}).date)); toast((ids.length===1?'1 tarea creada':ids.length+' tareas creadas')+(tm?' para '+forTomorrowText():''), ()=>removeTasks(ids)); };
+      log('info','Tareas creadas desde una lista', {n:ids.length}); const dd=ids.map(i=>(task(i)||{}).date), tm=st.fromHoy&&forTomorrow(dd); toast((ids.length===1?'1 tarea creada':ids.length+' tareas creadas')+(tm?' para '+forTomorrowText(dd):''), ()=>removeTasks(ids)); };
     const ok=()=>{ if(st.lines){ createList(); return; } if(!add()){ if(st.added) finish(); else inp.focus(); return; } finish(); };
     const okAndNext=()=>{ if(st.lines){ const v=inp.value.trim(); if(v){ st.lines.push(v); inp.value=''; draw(); } inp.focus(); return; }
       const t=add(); if(!t){ finish(); return; } inp.value=''; st.open=null; st.ym=null; st.msg=st.added+(st.added===1?' añadida: ':' añadidas. Última: ')+t; draw(); inp.focus(); };

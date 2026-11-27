@@ -457,7 +457,7 @@ function listHTML(filter, projectId){
     let title, sub, acts; const dt0=filter==='hoy'?spaceTasks().filter(x=>x.status==='done'&&x.completed&&localDay(x.completed)===todayStr()).length:0;
     if(UI.query){ title='Sin resultados'; sub='Prueba con otra palabra'; acts='<button class="btn-link" data-act="clearSearch">Borrar búsqueda</button>'; }
     else if(root && filterOn()){ title=filterEmptyTitle(); sub=filter==='hoy'?'Hoy no hay ninguna':'No hay pendientes'; acts='<button class="btn-link" data-pf="">Quitar filtro</button>'; }
-    else if(filter==='hoy' && root){ h += '<div class="hoydone">'+(closed?'Nada para mañana todavía':'Todo hecho por hoy'+(dt0?', '+dt0+(dt0===1?' completada':' completadas'):''))+'</div>'; title=null; } // a discreet line: the +, the add bar and Todas already do what its links did
+    else if(filter==='hoy' && root){ h += '<div class="hoydone">'+(closed?'Nada para '+openDayWords(nextOpenDay())+' todavía':'Todo hecho por hoy'+(dt0?', '+dt0+(dt0===1?' completada':' completadas'):''))+'</div>'; title=null; } // a discreet line: the +, the add bar and Todas already do what its links did
     else { title='Sin tareas pendientes'; sub='Toca + o añade una desde aquí'; acts=addBtn; }
     if(title) h += '<div class="empty">'+I.inbox+'<b>'+title+'</b>'+sub+'<div class="acts">'+acts+'</div></div>';
   } }

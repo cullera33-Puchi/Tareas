@@ -349,8 +349,9 @@ const openDayName = d => d===addDays(todayStr(),1)?'Mañana':DIAS_FULL[new Date(
 const toOpenDay = d => d===addDays(todayStr(),1)?'a mañana':'al '+DIAS_L[new Date(d+'T00:00:00').getDay()];
 const hoyAddDate = () => isEvening()?nextOpenDay():todayStr();
 // The toast after adding from Hoy: those that went to tomorrow are not in the list, so it says where they went
-const forTomorrow = dates => dates.length>0 && dates.every(d=>d===nextOpenDay()); // the evening rule's day (Monday after a Friday in Trabajo)
-const forTomorrowText = () => openDayWords(nextOpenDay()); // «mañana» or «el lunes»
+// Added from Hoy for a day that is not in its list: tomorrow, or the evening rule's day (Monday after a Friday in Trabajo); the toast names it
+const forTomorrow = dates => dates.length>0 && dates.every(d=>d===dates[0]) && (dates[0]===addDays(todayStr(),1)||dates[0]===nextOpenDay());
+const forTomorrowText = dates => openDayWords(dates[0]); // «mañana» or «el lunes»
 /* Close the day on every device (owner, 3 November). Space.closedDay (Supabase spaces.closed_day, 0009_closed_day.sql) is the day Cerrar el
    día was confirmed in that space; null when open. The day is closed while it equals today: midnight opens it again by itself. While closed,
    Hoy shows what it will show tomorrow (dated tomorrow, a deadline tomorrow, a review day tomorrow; nothing carried), under the line

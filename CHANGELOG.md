@@ -9,6 +9,7 @@ Registro de Enric del 27 de noviembre y revisión independiente del código de l
 - Tareas compartidas con un texto que no se pudo descifrar (corrige la v0.40.2): lo escrito de nuevo en el detalle no se guardaba para los demás, porque el detalle guarda con `saveEdit` y la marca `cxBad` no se quitaba. `saveEdit` la quita, y `shTaskRecs` solo retiene los campos que siguen sin poder leerse.
 - Deshacer tras completar (corrige la v0.40.2): solo devuelve la fecha de una tarea por confirmar (su día de revisión). En las demás, una fecha cambiada entretanto por otra persona se mantiene.
 - Una clave de tarea que llega deja subir los cambios que esperaban y vuelve a avisar en el registro si falta otra vez (`SH_NOKEY`).
+- La prueba `rm-I-guard` ya no depende del día del mes: elegía el undécimo día por llegar del mes en curso, que no existe a partir del 21 en un mes de 30 días; ahora elige el día 11 del mes siguiente.
 
 ## v0.40.2. Correcciones de las tareas compartidas tras la revisión del código (19 de noviembre de 2026)
 

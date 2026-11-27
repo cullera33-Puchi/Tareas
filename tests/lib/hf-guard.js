@@ -15,7 +15,7 @@ const seed=()=>{ if(!localStorage.getItem('tareas-v1')) localStorage.setItem('ta
   const box=await page.$eval('.pushed-screen [data-act=pickDate]', e=>{const r=e.getBoundingClientRect(); return [r.x+r.width/2, r.y+r.height/2];});
   await page.touchscreen.tap(box[0],box[1]); await page.waitForTimeout(120); await page.touchscreen.tap(box[0],box[1]); await page.waitForTimeout(300);
   r.openAfterDoubleTap=await page.evaluate(()=>sheet.classList.contains('on')); ok(r.openAfterDoubleTap,'date sheet survives a double tap');
-  await page.waitForTimeout(500); await page.tap('#sheet .cal-d:not(.past):not(.other) >> nth=10'); await page.waitForTimeout(400);
+  await page.waitForTimeout(500); await page.tap('#sheet [data-cal="1"]'); await page.waitForTimeout(300); await page.tap('#sheet .cal-d[data-d]:not(.other) >> nth=10'); await page.waitForTimeout(400); // the next month: its 11th day is always ahead (the 11th day still to come in this one is not, from the 21st)
   r.afterPick=await page.evaluate(()=>({open:sheet.classList.contains('on'), date:DB.tasks[0].date})); ok(!r.afterPick.open&&r.afterPick.date&&r.afterPick.date!==todayStrNode(),'a later pick works');
   await page.waitForTimeout(600); await page.tap('.pushed-screen [data-act=pickDate]'); await page.waitForTimeout(600); await page.tap('#scrim', {position:{x:200,y:60}}); await page.waitForTimeout(600);
   r.closedByScrimLater=await page.evaluate(()=>!sheet.classList.contains('on')); ok(r.closedByScrimLater,'scrim closes later');

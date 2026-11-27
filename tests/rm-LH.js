@@ -360,7 +360,7 @@ async function syncTests(browser){ let x;
   await ev(A.page, ()=>{ setClosedDay(true, 'prueba'); render(); }); check('sync_A_up', await synced(A.page));
   const sid = await ev(A.page, ()=>space().id);
   check('sync_server', fake.t.spaces.get(sid).closed_day===await ev(A.page, ()=>todayStr()), fake.t.spaces.get(sid));
-  check('sync_B_closed', await until(B.page, ()=>isClosed()&&!!document.querySelector('#desk .dayclosed')&&document.querySelector('#desk .mhead h1').firstChild.textContent==='Mañana'), await ev(B.page, ()=>space()));
+  check('sync_B_closed', await until(B.page, ()=>isClosed()&&!!document.querySelector('#desk .dayclosed')&&document.querySelector('#desk .mhead h1').firstChild.textContent===openDayName(nextOpenDay())), await ev(B.page, ()=>space())); // «Mañana», or «Lunes» on a Friday (rm-FV)
   await ev(B.page, ()=>reopenDay()); check('sync_B_up', await synced(B.page));
   check('sync_A_open', await until(A.page, ()=>!isClosed()&&!document.querySelector('.screen.root .dayclosed')) && fake.t.spaces.get(sid).closed_day===null);
   await A.ctx.close(); await B.ctx.close();

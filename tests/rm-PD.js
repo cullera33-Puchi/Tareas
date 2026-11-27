@@ -36,15 +36,15 @@ const tap = async (page, sel) => { await page.tap(sel); await settle(page); };
 async function walk(browser){
   const {ctx, page} = await H.open(browser, {tag:'M', port:PORT, now:NOW, seed:SEED()}, errors); let x;
   x = await ev(page, ()=>({cell:!!document.querySelector('.screen.root[data-root=tareas] .pdcell'), pd:pdShown(), carried:pendingFor('hoy').filter(carriedOn).map(x=>x.id).join()}));
-  check('i_cell', x.cell && x.pd && x.carried==='a1,a2', x);
+  check('i_cell', !x.cell && x.pd && x.carried==='a1,a2', x); // Enric, 27 November: no cell above Hoy, only the menu
   await shot(page, 'i1-hoy');
   await page.tap('.screen.root[data-root=tareas] .vopts'); await until(page, ()=>menuOpen()&&!menuFresh());
   x = await ev(page, ()=>[...document.querySelectorAll('#pmenu .pm-l')].map(e=>e.textContent));
   check('i_menu', x.includes('Planificar el día') && x.includes('¿Qué hago ahora?'), x);
   await ev(page, ()=>closeMenu(true)); await calm(page);
-  await tap(page, '.screen.root[data-root=tareas] .pdcell'); await sheetUp(page);
+  await ev(page, ()=>planDayStart()); await sheetUp(page);
   check('i_step1', await step(page)==='Paso 1 de 4: Aplazadas', await step(page));
-  check('i_cell_gone', await ev(page, ()=>!document.querySelector('.screen.root[data-root=tareas] .pdcell')&&DB.settings.planDay===todayStr()));
+  check('i_cell_gone', await ev(page, ()=>!document.querySelector('.pdcell')&&DB.settings.planDay===todayStr()));
   await shot(page, 'i2-aplazadas');
   await tap(page, '#sheet [data-pd=keep]');
   x = await ev(page, ()=>({a1:task('a1').carried, a2:task('a2').carried}));
@@ -90,7 +90,7 @@ async function walk(browser){
   // Done today: no cell; a new day in the morning brings it back, and noon takes it away
   check('i_done_today', await ev(page, ()=>!pdShown()));
   await ev(page, ()=>{ DB.settings.planDay='2026-11-15'; save(); render(); }); await calm(page);
-  check('i_cell_back', await ev(page, ()=>!!document.querySelector('.pdcell')));
+  check('i_cell_back', await ev(page, ()=>pdShown()&&!document.querySelector('.pdcell')));
   await page.clock.runFor(3*3600e3+60e3); await settle(page); await ev(page, ()=>window.dispatchEvent(new Event('focus'))); await calm(page);
   check('i_noon', await ev(page, ()=>new Date().getHours()===12&&!pdShown()&&!document.querySelector('.pdcell')));
   await ctx.close(); }
@@ -118,8 +118,8 @@ async function review(browser){
 /* ======================= 3. Desktop ======================= */
 async function desktop(browser, theme){
   const {ctx, page} = await H.open(browser, {tag:'D'+theme, port:PORT, now:NOW, seed:SEED(), desk:true, theme}, errors); let x; const T=theme==='dark'?'-dark':'';
-  check('d_cell'+T, await ev(page, ()=>!!document.querySelector('#desk .main .pdcell')));
-  await page.click('#desk .main .pdcell'); await sheetUp(page); await settle(page);
+  check('d_cell'+T, await ev(page, ()=>!document.querySelector('#desk .main .pdcell')));
+  await ev(page, ()=>planDayStart()); await sheetUp(page); await settle(page);
   await page.click('#sheet [data-pd=next]'); await settle(page); await page.click('#sheet [data-pd=next]'); await settle(page);
   check('d_load'+T, await step(page)==='Paso 3 de 4: Carga de hoy', await step(page));
   await shot(page, 'd1-carga'+T);

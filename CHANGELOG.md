@@ -1,5 +1,13 @@
 # Registro de cambios
 
+## v0.40.4. Cerrar el día un viernes y sin celda de Planificar (27 de noviembre de 2026)
+
+Pedido por Enric el 27 de noviembre.
+
+- En un espacio con la semana laboral activada (opción «Solo de lunes a viernes», punto 35; Trabajo de inicio), el día siguiente a un viernes (o a un sábado) es el lunes: «Cerrar el día» ofrece «Todo al lunes» y mueve allí las tareas («3 tareas pasadas al lunes»), «Decidir una a una» ofrece «Lunes» en lugar de «Mañana», el pie dice «El lunes empieza con…», Hoy cerrado muestra las del lunes («Día cerrado. Lunes 23», segmento y título «Lunes») y la regla de las 18:30 propone el lunes para las tareas nuevas («Añadida para el lunes»). En los demás espacios no cambia nada. Código: `nextOpenDay`, `openDayName`, `openDayWords`, `toOpenDay` en `js/core.js`. Prueba nueva `rm-FV`.
+- La celda «Planificar el día» de arriba de Hoy desaparece (Enric no usa el recorrido); sigue en el menú de tres puntos de Hoy. Prueba `rm-PD` adaptada.
+- `rm-C` y `rm-LH` dejan de depender del día de la semana.
+
 ## v0.40.3. Claves del equipo al abrir la app y revisión de la v0.40.2 (27 de noviembre de 2026)
 
 Registro de Enric del 27 de noviembre y revisión independiente del código de la v0.40.2. Pruebas nuevas en `rm-SH` (`fix_keys_race`, `fix_keys_gone`, `fix_unreadable_typed`, `fix_undo_date` y `fix_read_clock` rehecha), comprobadas contra el código anterior.

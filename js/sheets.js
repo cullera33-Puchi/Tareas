@@ -32,21 +32,21 @@ function bulkMoveSheet(src){ const sel=selSet(); if(!sel||!sel.size) return; con
 function bulkMove(projectId){ const xs=selectedTasks(); if(!xs.length) return; const prev=xs.map(x=>({id:x.id, projectId:x.projectId})); batch(()=>xs.forEach(x=>updTask(x.id,{projectId}))); const p=projectId?proj(projectId):null; endSelect(); toast(xs.length+(xs.length===1?' tarea movida a ':' tareas movidas a ')+(p?p.name:'Sin proyecto'), ()=>batch(()=>prev.forEach(q=>updTask(q.id,{projectId:q.projectId})))); }
 function rescheduleMany(xs, date, label){ if(!xs.length) return; const prev=xs.map(daySnap); batch(()=>xs.forEach(x=>updTask(x.id, dayPatch(x, date)))); renderAnimated(); haptic(8); log('info','Aplazadas en bloque: '+xs.length+' a '+date); toast(xs.length+(xs.length===1?' tarea ':' tareas ')+(date?(xs.length===1?'pasada a ':'pasadas a ')+label:'sin fecha'), ()=>batch(()=>prev.forEach(undoDay))); }
 // What tomorrow starts with, in the active space: "Mañana empieza con 6 tareas, 2 prioritarias"
-function tomorrowLine(){ const tm=addDays(todayStr(),1), xs=spaceTasks().filter(x=>x.status==='pending'&&(x.date===tm||(x.deadline===tm&&!(x.date&&x.date<=tm)))), /* decision 48a: a deadline tomorrow brings it too */ p=xs.filter(x=>x.priority==='high').length;
-  return xs.length ? 'Mañana empieza con '+xs.length+(xs.length===1?' tarea':' tareas')+(p?', '+p+(p===1?' prioritaria':' prioritarias'):'')+'.' : 'Mañana empieza sin tareas.'; }
+function tomorrowLine(){ const tm=nextOpenDay(), xs=spaceTasks().filter(x=>x.status==='pending'&&(x.date===tm||(x.deadline===tm&&!(x.date&&x.date<=tm)))), /* decision 48a: a deadline tomorrow brings it too */ p=xs.filter(x=>x.priority==='high').length;
+  const W=openDayWords(tm, true); return xs.length ? W+' empieza con '+xs.length+(xs.length===1?' tarea':' tareas')+(p?', '+p+(p===1?' prioritaria':' prioritarias'):'')+'.' : W+' empieza sin tareas.'; }
 /* R8: close the day. What was done today, what is left and three ways out: all to tomorrow, only the non-priority ones,
    or one by one (the review walk). Each bulk move has its Deshacer (rescheduleMany); the foot says what tomorrow starts with */
 /* Closing the day on every device (owner, 3 November): each way out also sets the space's closedDay (setClosedDay), so Hoy turns to tomorrow
    here and on the other devices once they sync; with nothing left the sheet offers just Cerrar el día. Deshacer opens it again */
 /* Decision 65e: a task of a series that does not pile up goes to its next occurrence from tomorrow on (rollTarget), not to tomorrow when
    tomorrow is not one, and that is no postponing; Deshacer puts back its rule too (its count of occurrences) */
-function closeDayMove(xs, how){ const tm=addDays(todayStr(),1), prev=xs.map(x=>Object.assign(daySnap(x), {repeat:x.repeat||null, deadline:x.deadline||null})); let nk=0;
+function closeDayMove(xs, how){ const tm=nextOpenDay(), prev=xs.map(x=>Object.assign(daySnap(x), {repeat:x.repeat||null, deadline:x.deadline||null})); let nk=0;
   batch(()=>{ xs.forEach(x=>{ const s=rollTarget(x, tm); if(s){ updTask(x.id, skipPatch(x, s)); if(s.date!==tm) nk++; } else updTask(x.id, dayPatch(x, tm)); }); setClosedDay(true, how); }); renderAnimated(); haptic(8); if(xs.length) log('info','Aplazadas en bloque: '+xs.length+' a '+tm+(nk?', '+nk+' a su siguiente fecha':''));
-  const nt=xs.length-nk, parts=[]; if(nt) parts.push(nt+(nt===1?' tarea pasada':' tareas pasadas')+' a mañana'); if(nk) parts.push(nk+(nk===1?' a su siguiente fecha':' a su siguiente fecha'));
+  const nt=xs.length-nk, parts=[]; if(nt) parts.push(nt+(nt===1?' tarea pasada':' tareas pasadas')+' '+toOpenDay(tm)); if(nk) parts.push(nk+(nk===1?' a su siguiente fecha':' a su siguiente fecha'));
   if(nk&&!nt) parts[0]=nk+(nk===1?' tarea pasada':' tareas pasadas')+' a su siguiente fecha';
   toast((parts.length?parts.join(', ')+', día cerrado':'Día cerrado'), ()=>batch(()=>{ prev.forEach(o=>{ const x=task(o.id); undoDay(o); if(x&&(x.repeat||null)!==o.repeat) updTask(o.id, {repeat:o.repeat}); if(x&&(x.deadline||null)!==o.deadline) updTask(o.id, {deadline:o.deadline}); }); setClosedDay(false, 'Deshacer'); })); }
 function reopenDay(){ if(!isClosed()) return; setClosedDay(false, 'Reabrir hoy'); haptic(6); renderAnimated(); toast('Día reabierto', ()=>setClosedDay(true, 'Deshacer')); }
-function closeDaySheet(){ flushHeld(true); const t=todayStr(), tm=addDays(t,1); const hoy=pendingFor('hoy'); if(isClosed()) return;
+function closeDaySheet(){ flushHeld(true); const t=todayStr(), tm=nextOpenDay(), to=toOpenDay(tm); const hoy=pendingFor('hoy'); if(isClosed()) return;
   const due=hoy.filter(dlDue), mov=hoy.filter(x=>!dlDue(x)); // decision 48a: a task whose deadline has come stays in Hoy; moving its work date would only pull it earlier
   const high=hoy.filter(x=>x.priority==='high'), rest=mov.filter(x=>x.priority!=='high'), movHigh=mov.filter(x=>x.priority==='high');
   const done=spaceTasks().filter(x=>x.status==='done'&&x.completed&&localDay(x.completed)===t).sort((a,b)=>a.completed<b.completed?-1:1);
@@ -55,14 +55,14 @@ function closeDaySheet(){ flushHeld(true); const t=todayStr(), tm=addDays(t,1); 
   openSheet('<h2>Cerrar el día</h2><div class="cdnums"><div><b>'+done.length+'</b><span>'+(done.length===1?'hecha':'hechas')+' hoy</span></div><div><b>'+hoy.length+'</b><span>'+(hoy.length===1?'queda':'quedan')+'</span></div><div class="'+(high.length?'red':'')+'"><b>'+high.length+'</b><span>prioritarias</span></div></div>'+
     (hoy.length?'<div class="plhead"><span>Queda</span></div><div class="plist cdlist">'+hoy.map(x=>li(x)).join('')+'</div>':'')+
     (done.length?'<div class="plhead"><span>Hecho hoy</span></div><div class="plist cdlist done">'+done.map(x=>li(x,true)).join('')+'</div>':'')+
-    '<div class="list cdacts">'+(mov.length?'<button class="cell" data-cd="all"><span class="lbl">Todo a mañana</span><span class="val">'+n(mov.length)+'</span></button>':'')+
+    '<div class="list cdacts">'+(mov.length?'<button class="cell" data-cd="all"><span class="lbl">Todo '+to+'</span><span class="val">'+n(mov.length)+'</span></button>':'')+
     (movHigh.length&&rest.length?'<button class="cell" data-cd="rest"><span class="lbl">Solo las no prioritarias</span><span class="val">'+n(rest.length)+'</span></button>':'')+
     (hoy.length?'<button class="cell" data-cd="one"><span class="lbl">Decidir una a una</span>'+I.chev.replace('<svg','<svg class="chev"')+'</button>':'')+(mov.length?'':'<button class="cell" data-cd="close"><span class="lbl">Cerrar el día</span></button>')+'</div>'+
     (mov.some(x=>{ const r=rollTarget(x, tm); return r&&r.date!==tm; })?'<div class="hint cdfoot">Las que se repiten sin acumularse pasan a su siguiente fecha.</div>':'')+ // decision 65e
     (due.length?'<div class="hint cdfoot">'+(due.length===1?'La tarea con entrega hoy o vencida se queda en Hoy.':'Las '+due.length+' tareas con entrega hoy o vencida se quedan en Hoy.')+'</div>':'')+'<div class="hint cdfoot">'+tomorrowLine()+'</div>', s=>{
     s.onclick=e=>{ const b=e.target.closest('[data-cd]'); if(!b) return; const k=b.dataset.cd;
       if(k==='one'){ reviewStart('close'); return; }
-      closeSheet(); closeDayMove(k==='all'?mov:k==='rest'?rest:[], k==='all'?'Cerrar el día, todo a mañana':k==='rest'?'Cerrar el día, las no prioritarias':'Cerrar el día'); }; }); }
+      closeSheet(); closeDayMove(k==='all'?mov:k==='rest'?rest:[], k==='all'?'Cerrar el día, todo '+to:k==='rest'?'Cerrar el día, las no prioritarias':'Cerrar el día'); }; }); }
 /* R9 and R8: review tasks one by one. 'carried': the Aplazadas of Hoy (under the project filter, as the list shows them);
    'close': all of Hoy, from Cerrar el día. Each decision applies at once, so the list behind stays current;
    the balance at the end has one Deshacer for all of them. Decision 56b: a task that keeps being put off says so under its title ("Aplazada
@@ -78,7 +78,7 @@ const REVIEW_OUT=[['hoy','para hoy','para hoy'],['man','a mañana','a mañana'],
 function reviewStep(ids, i, st){
   if(i>=ids.length){ sheetOnClose=null; reviewEnd(st, true); return; }
   const x=task(ids[i]); if(!x||x.status!=='pending'){ reviewStep(ids, i+1, st); return; } // completed or removed meanwhile
-  const t=todayStr(), fg=st.kind==='forgot'; const opts=uniqueBy([['hoy',t,'Hoy'],['man',addDays(t,1),'Mañana'],['vie',nextWeekday(5,true),'Viernes'],['nsem',nextWeekday(1,true),'Próxima semana']], o=>o[1]).concat(fg?[]:[['none',null,'Sin fecha']]);
+  const t=todayStr(), fg=st.kind==='forgot', od=st.kind==='close'?nextOpenDay():addDays(t,1); const opts=uniqueBy([['hoy',t,'Hoy'],['man',od,openDayName(od)],['vie',nextWeekday(5,true),'Viernes'],['nsem',nextWeekday(1,true),'Próxima semana']], o=>o[1]).concat(fg?[]:[['none',null,'Sin fecha']]);
   let ym=t.slice(0,7); // decision 60b: the forgotten ones may take any day of the calendar too
   const p=x.projectId?proj(x.projectId):null; const tally=k=>{ st.tally[k]=(st.tally[k]||0)+1; };
   const keep=()=>{ if(!st.prev.has(x.id)) st.prev.set(x.id, Object.assign({date:x.date, carried:x.carried, reminder:x.reminder||null, status:x.status, completed:x.completed, postponed:x.postponed||null, carriedSince:x.carriedSince||null}, x.focus?{focus:x.focus}:{}, x.repeat?{repeat:x.repeat}:{}, {someday:x.someday||null})); }; // decision 85: Deshacer takes it out of Algún día again // decision 65e: Eliminar solo esta moves the count of a series on; // decision 56b: the counters too
@@ -252,9 +252,9 @@ function addSheet(projectId){
     // Decision 28b: a typed title or a pasted list not yet added asks before the sheet goes
     sheetGuard=()=>{ const n=st.lines?many().length:(inp.value.trim()?1:0); if(!n) return null;
       return {title:n>1?'Las tareas no se han añadido.':'La tarea no se ha añadido.', label:n>1?'Descartar tareas':'Descartar tarea', field:inp}; };
-    const finish=()=>{ closeSheet(); if(!st.added) return; const tm=st.fromHoy&&forTomorrow(st.dates); toast(st.added===1?(tm?'Añadida para mañana':'Tarea añadida'):st.added+' tareas añadidas'+(tm?' para mañana':'')); }; // the evening rule: not in the list behind
+    const finish=()=>{ closeSheet(); if(!st.added) return; const tm=st.fromHoy&&forTomorrow(st.dates); toast(st.added===1?(tm?'Añadida para '+forTomorrowText(st.dates):'Tarea añadida'):st.added+' tareas añadidas'+(tm?' para '+forTomorrowText(st.dates):'')); }; // the evening rule: not in the list behind
     const createList=()=>{ const ls=many(); if(!ls.length){ st.lines=null; draw(); inp.focus(); return; } const ids=addMany(ls, base()); st.added=0; closeSheet(); renderAnimated();
-      log('info','Tareas creadas desde una lista', {n:ids.length}); const tm=st.fromHoy&&forTomorrow(ids.map(i=>(task(i)||{}).date)); toast((ids.length===1?'1 tarea creada':ids.length+' tareas creadas')+(tm?' para mañana':''), ()=>removeTasks(ids)); };
+      log('info','Tareas creadas desde una lista', {n:ids.length}); const dd=ids.map(i=>(task(i)||{}).date), tm=st.fromHoy&&forTomorrow(dd); toast((ids.length===1?'1 tarea creada':ids.length+' tareas creadas')+(tm?' para '+forTomorrowText(dd):''), ()=>removeTasks(ids)); };
     const ok=()=>{ if(st.lines){ createList(); return; } if(!add()){ if(st.added) finish(); else inp.focus(); return; } finish(); };
     const okAndNext=()=>{ if(st.lines){ const v=inp.value.trim(); if(v){ st.lines.push(v); inp.value=''; draw(); } inp.focus(); return; }
       const t=add(); if(!t){ finish(); return; } inp.value=''; st.open=null; st.ym=null; st.msg=st.added+(st.added===1?' añadida: ':' añadidas. Última: ')+t; draw(); inp.focus(); };

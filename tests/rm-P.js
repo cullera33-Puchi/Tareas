@@ -326,7 +326,7 @@ const SP=[{id:'trabajo',name:'Trabajo',order:0,created:C},{id:'personal',name:'P
 
 /* ======================= 3. Decision 25 ======================= */
 async function decisionTests(browser){
-  const seed={spaces:SP, projects:[], voiceNotes:[], settings:{tipsSeen:true, summaryDay:yest}, tasks:[
+  const seed={spaces:SP, projects:[], voiceNotes:[], settings:{tipsSeen:true, summaryDay:yest, workWeek:{trabajo:false}}, tasks:[ // no working week: on a Friday Cerrar el día goes to Monday (rm-FV)
     T('r1',{date:yest, reminder:at(yest,'00:00:30')}), T('r2',{date:yest, reminder:at(yest,'23:59:30')}), T('r3',{date:yest, reminder:at(past2,'08:00:00')}),
     T('r4',{date:null, reminder:at(tomorrow,'10:00:00')}),
     T('m1',{reminder:at(today,'09:15:00')}), T('m2',{reminder:at(today,'10:00:00')}), T('m3',{reminder:at(today,'11:00:00')}), T('m4',{}),

@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.40.4",
+    "date": "2026-11-27",
+    "items": [
+      "Cerrar el día un viernes en Trabajo propone pasar las tareas al lunes: «Todo al lunes», y lo mismo al decidir una a una.",
+      "Con el día cerrado, Hoy enseña las tareas del lunes, y lo que añadas a partir de las 18:30 va al lunes.",
+      "En Personal sigue siendo el día siguiente.",
+      "Desaparece la celda «Planificar el día» de arriba de Hoy. Sigue en el menú de tres puntos si algún día la quieres."
+    ]
+  },
+  {
     "version": "0.40.3",
     "date": "2026-11-27",
     "items": [

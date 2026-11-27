@@ -451,13 +451,13 @@ function listHTML(filter, projectId){
   if(!UI.query){ if(filter==='hoy'&&!closed){ rv=list.filter(x=>x.status==='waiting'); if(rv.length) list=list.filter(x=>x.status!=='waiting'); }
     else if(!closed) list=list.filter(x=>x.status!=='waiting'); }
   let h=closed?closedHeadHTML():'';
-  if(root && filter==='hoy' && !closed && !UI.query && !UI.select && pdShown()) h += '<div class="pdgroup"><button class="cell link closecell pdcell" data-act="planDay">'+MI.sunrise+'<span class="lbl">Planificar el día</span>'+I.chev.replace('<svg','<svg class="chev"')+'</button></div>'; // decision 86: in the morning, until it is done
+  // Enric, 27 November: no Planificar el día cell above Hoy (he does not use it); the walk stays in the menu of Hoy
   if(rv.length) h += gtitle('Revisar hoy', rv.length, '', ' data-review-head=""')+'<div class="group" data-review="">'+rv.map(x=>R(x,{noToday:true,noReview:true})).join('')+'</div>'; // decision 36: not a drop target
   if(!list.length){ if(rv.length){} else if(!(UI.query && UI.searchDone && dm.length) && !nm.length){ // the completed matches (or notes) are listed below: no "Sin resultados" above them
     let title, sub, acts; const dt0=filter==='hoy'?spaceTasks().filter(x=>x.status==='done'&&x.completed&&localDay(x.completed)===todayStr()).length:0;
     if(UI.query){ title='Sin resultados'; sub='Prueba con otra palabra'; acts='<button class="btn-link" data-act="clearSearch">Borrar búsqueda</button>'; }
     else if(root && filterOn()){ title=filterEmptyTitle(); sub=filter==='hoy'?'Hoy no hay ninguna':'No hay pendientes'; acts='<button class="btn-link" data-pf="">Quitar filtro</button>'; }
-    else if(filter==='hoy' && root){ h += '<div class="hoydone">'+(closed?'Nada para mañana todavía':'Todo hecho por hoy'+(dt0?', '+dt0+(dt0===1?' completada':' completadas'):''))+'</div>'; title=null; } // a discreet line: the +, the add bar and Todas already do what its links did
+    else if(filter==='hoy' && root){ h += '<div class="hoydone">'+(closed?'Nada para '+openDayWords(nextOpenDay())+' todavía':'Todo hecho por hoy'+(dt0?', '+dt0+(dt0===1?' completada':' completadas'):''))+'</div>'; title=null; } // a discreet line: the +, the add bar and Todas already do what its links did
     else { title='Sin tareas pendientes'; sub='Toca + o añade una desde aquí'; acts=addBtn; }
     if(title) h += '<div class="empty">'+I.inbox+'<b>'+title+'</b>'+sub+'<div class="acts">'+acts+'</div></div>';
   } }
@@ -470,7 +470,7 @@ function listHTML(filter, projectId){
   else if(filter==='hoy' && root && list.some(carriedOn)){ const c=list.filter(carriedOn), d=list.filter(x=>!carriedOn(x)); /* decision 48a: a task here by its deadline is not Aplazada */
     h += gtitle('Aplazadas', null, UI.select?'':'<button class="gx" data-act="review">Repasar ('+c.length+')</button>')+'<div class="group">'+c.map(x=>R(x,{noToday:true,hideCarried:true})).join('')+'</div>'+
       (d.length?'<div class="group-title"'+gdrop('day',todayStr())+'>Hoy</div><div class="group"'+gdrop('day',todayStr())+'>'+d.map(x=>R(x,{noToday:true})).join('')+'</div>':''); } // decision 36: an Aplazada dropped on Hoy is confirmed for today
-  else h += (rv.length?'<div class="group-title"'+gdrop('day',todayStr())+'>Hoy</div>':'')+'<div class="group"'+(rv.length?gdrop('day',todayStr()):closed?gdrop('day',addDays(todayStr(),1)):'')+'>'+list.map(x=>R(x,closed?{day:addDays(todayStr(),1)}:{noToday:filter==='hoy'})).join('')+'</div>'; // below Revisar hoy, the rest under Hoy
+  else h += (rv.length?'<div class="group-title"'+gdrop('day',todayStr())+'>Hoy</div>':'')+'<div class="group"'+(rv.length?gdrop('day',todayStr()):closed?gdrop('day',nextOpenDay()):'')+'>'+list.map(x=>R(x,closed?{day:addDays(todayStr(),1)}:{noToday:filter==='hoy'})).join('')+'</div>'; // below Revisar hoy, the rest under Hoy
   // R8: from 18:30 (EVENING_MIN) the day is closed from the end of Hoy (decision 52: the only entry since the day summary went)
   if(root && filter==='hoy' && !UI.select && !UI.query && !closed && isEvening()){ const n=pendingFor('hoy').length; h += '<div class="group"><button class="cell link closecell" data-act="closeDay">'+I.cal+'<span class="lbl">Cerrar el día</span><span class="val">'+(n?n+(n===1?' pendiente':' pendientes'):'')+'</span></button></div>'; } // with nothing left it still closes the day
   if(root && filter==='hoy' && !closed){ const tmd=addDays(todayStr(),1), tm=pendingFor('todas').filter(x=>!inHoy(x)&&(x.date===tmd||x.deadline===tmd)).length; /* decision 48a: a deadline tomorrow brings it tomorrow */ if(tm) h += '<button class="preview" data-filter="todas"><span>Mañana: '+tm+(tm===1?' tarea':' tareas')+'</span>'+I.chev+'</button>'; }
@@ -502,8 +502,8 @@ function selectNav(){ const n=UI.select.ids.size; return '<header class="nav"><d
 /* Decision 60a: the hours of Hoy beside its count: the estimates of what the Hoy list shows (Revisar hoy included, the project filter not
    applied, as the count), grey, orange from the space's working hours and red from half as much again. Nothing when no task says its time */
 // The line on top of Hoy while the day is closed: "Día cerrado. Mañana, jueves 5" and Reabrir hoy (with Deshacer)
-function closedHeadHTML(){ const d=new Date(addDays(todayStr(),1)+'T00:00:00');
-  return '<div class="dayclosed"><span class="dcl">Día cerrado. Mañana, '+DIAS_L[d.getDay()]+' '+d.getDate()+'</span><button class="gx" data-act="reopenDay">Reabrir hoy</button></div>'; }
+function closedHeadHTML(){ const od=nextOpenDay(), d=new Date(od+'T00:00:00'), tm=od===addDays(todayStr(),1);
+  return '<div class="dayclosed"><span class="dcl">Día cerrado. '+(tm?'Mañana, '+DIAS_L[d.getDay()]:DIAS_FULL[d.getDay()])+' '+d.getDate()+'</span><button class="gx" data-act="reopenDay">Reabrir hoy</button></div>'; }
 function hoyLoadHTML(){ const l=hoyShown(), m=estSum(l); if(!m) return ''; const lv=loadLevel(m), n=l.length; // closed, tomorrow's
   return '<span class="lh'+(lv?' '+lv:'')+'" title="'+esc(hoursText(m)+' estimadas en '+n+(n===1?' tarea':' tareas')+'; '+dayHours()+' h de trabajo al día')+'">'+I.est+hoursText(m)+'</span>'; }
 function viewTareas(){
@@ -516,7 +516,7 @@ function viewTareas(){
    '<div class="scroll"><div class="tlist">'+
    '<div class="searchbar"><div class="search">'+I.search+'<input type="search" placeholder="Buscar" value="'+esc(UI.query)+'" data-role="search" autocomplete="off"></div>'+(UI.query?'<button class="cancel" data-act="clearSearch">Cancelar</button>':'')+'</div>'+
    (f==='hoy'&&!UI.query?recvBannerHTML()+nudgeBannerHTML():'')+(f==='hoy'&&!UI.query&&!isClosed()?ahoraHTML():'')+ // decision 63b: Recibidas, one line while something waits
-   (UI.query?'':'<div class="seg"><button data-filter="hoy" class="'+(f==='hoy'?'on':'')+'">'+(isClosed()?'Mañana':'Hoy')+'<span class="n">'+nHoy+'</span>'+hoyLoadHTML()+'</button><button data-filter="todas" class="'+(f==='todas'?'on':'')+'">Todas<span class="n">'+nTodas+'</span></button></div>')+
+   (UI.query?'':'<div class="seg"><button data-filter="hoy" class="'+(f==='hoy'?'on':'')+'">'+(isClosed()?openDayName(nextOpenDay()):'Hoy')+'<span class="n">'+nHoy+'</span>'+hoyLoadHTML()+'</button><button data-filter="todas" class="'+(f==='todas'?'on':'')+'">Todas<span class="n">'+nTodas+'</span></button></div>')+
    (!UI.query&&(activeProjects().length||respChipHTML())?'<div class="pchips">'+respChipHTML()+(activeProjects().length?activeProjects().map(p=>'<button class="chip'+(UI.projFilter===p.id?' on':'')+'" data-pf="'+p.id+'"'+(UI.projFilter===p.id?' style="background:'+p.color+'"':'')+'><span class="dot" style="background:'+(UI.projFilter===p.id?'#fff':p.color)+'"></span>'+esc(p.name)+'</button>').join('')+'<button class="chip'+(UI.projFilter==='none'?' on':'')+'" data-pf="none"><span class="dot" style="background:'+(UI.projFilter==='none'?'#fff':'var(--ink3)')+'"></span>Sin proyecto</button>':'')+'</div>':'')+ // decision 48c: the responsible's chip first
    listHTML(UI.query?'todas':f)+'</div></div>'+
    '<button class="fab" data-act="add" aria-label="Añadir tarea">'+I.plus+'</button>';

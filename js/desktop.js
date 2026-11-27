@@ -182,7 +182,7 @@ function deskSide(){
   const it=(view,ic,label,n,on,attr)=>'<button class="it'+(on?' on':'')+'" data-view="'+view+'"'+(attr||'')+'>'+ic+'<span>'+label+'</span>'+(n!==undefined?'<span class="n">'+n+'</span>':'')+'</button>';
   return '<aside class="side"><button class="sp" data-act="spaceMenu">'+esc(space().name)+I.chevD+'</button>'+
     it('ahora',I.star,'Ahora',ahoraTasks().length,v==='ahora',' data-drop-ahora=""')+ // decision 39: above Hoy, and rows dropped on it go into Ahora
-    it('hoy',I.list,isClosed()?'Mañana':'Hoy',hoyShown().length,v==='hoy',' data-day="'+(isClosed()?addDays(todayStr(),1):todayStr())+'"')+it('todas',I.inbox.replace('viewBox="0 0 48 48"','viewBox="0 0 48 48" stroke-width="3"'),'Todas',pendingFor('todas').filter(x=>x.status!=='waiting').length,v==='todas')+it('waiting',MI.wait,'Por confirmar',spaceTasks().filter(x=>x.status==='waiting').length,v==='waiting')+(()=>{ const n=somedayList().length; return n||v==='someday'?it('someday',MI.someday,'Algún día',n,v==='someday'):''; })()+ /* decision 85 */recvSideHTML()+ /* decision 63b */it('week',I.cal,'Semana',undefined,isCalView(v))+miniMonthHTML()+ // decision 41
+    it('hoy',I.list,isClosed()?openDayName(nextOpenDay()):'Hoy',hoyShown().length,v==='hoy',' data-day="'+(isClosed()?nextOpenDay():todayStr())+'"')+it('todas',I.inbox.replace('viewBox="0 0 48 48"','viewBox="0 0 48 48" stroke-width="3"'),'Todas',pendingFor('todas').filter(x=>x.status!=='waiting').length,v==='todas')+it('waiting',MI.wait,'Por confirmar',spaceTasks().filter(x=>x.status==='waiting').length,v==='waiting')+(()=>{ const n=somedayList().length; return n||v==='someday'?it('someday',MI.someday,'Algún día',n,v==='someday'):''; })()+ /* decision 85 */recvSideHTML()+ /* decision 63b */it('week',I.cal,'Semana',undefined,isCalView(v))+miniMonthHTML()+ // decision 41
     '<div class="sec">Proyectos</div>'+ps.map(p=>'<button class="it'+(v==='project:'+p.id?' on':'')+'" data-view="project:'+p.id+'" data-drop-project="'+p.id+'" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"><span class="dot" style="background:'+p.color+'"></span><span>'+esc(p.name)+'</span><span class="n">'+cnt(p.id)+'</span></button>').join('')+
     '<button class="it'+(v==='project:none'?' on':'')+'" data-view="project:none" data-drop-project=""><span class="dot" style="background:var(--ink3)"></span><span>Sin proyecto</span><span class="n">'+cnt(null)+'</span></button>'+
     '<button class="it add" data-act="newProject">'+I.plus+'<span>Nuevo proyecto</span></button>'+peopleSideHTML()+ // decision 65a: Personas, under Proyectos
@@ -255,7 +255,7 @@ function deskMain(){
   const v=UI.deskView; let title='', body='', search=true, pf=false, seg='', notes=false, pit=null, pitProj=false, ph=null;
   if(v==='hoy') focusCheck(); const foco=v==='hoy'&&focusOn(); // decision 65d: focus mode, the list area shows only Ahora
   if(foco){ title='Ahora'; search=false; body=focusRowsHTML(); }
-  else if(v==='hoy'||v==='todas'){ const f=v; title=f==='hoy'?(isClosed()?'Mañana':'Hoy'):'Todas'; pf=true; // the day closed: Hoy shows tomorrow
+  else if(v==='hoy'||v==='todas'){ const f=v; title=f==='hoy'?(isClosed()?openDayName(nextOpenDay()):'Hoy'):'Todas'; pf=true; // the day closed: Hoy shows tomorrow
     body = addBarHTML(null)+(f==='hoy'&&!UI.query?nudgeBannerHTML():'')+colHeadHTML()+(UI.query||f==='hoy'&&isClosed()?'':ahoraHTML())+ // decision 90: a reminder not seen yet
       listHTML(UI.query?'todas':f); }
   else if(v==='ahora'){ title='Ahora'; body=colHeadHTML()+ahoraViewHTML(); } // decision 39

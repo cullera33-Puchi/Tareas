@@ -2,7 +2,7 @@
 /* Tareas. Core: version, log, utilities, data (DB in localStorage), UI state, Deshacer toast and the task actions.
    A classic script: index.html loads every file of js/ in order and they share their global names. Only declarations and
    listeners run at load; the start itself (first screen, timers, sync, service worker) is in boot.js, the last file. */
-const APP_VERSION = '0.40.3';
+const APP_VERSION = '0.40.4';
 let pendingSW = null; // service worker installed and waiting to take over
 let updateRequested = false; // the user asked for the waiting worker to take over
 
@@ -340,9 +340,18 @@ function loadLevel(m, spaceId){ const lim=dayHours(spaceId)*60; return m>=lim*1.
    the desktop add bar, its composer and pasted lists), and Cerrar el día shows at the end of Hoy (R8). One threshold for both */
 const EVENING_MIN=18*60+30;
 const isEvening = () => { const n=new Date(); return n.getHours()*60+n.getMinutes()>=EVENING_MIN; };
-const hoyAddDate = () => isEvening()?addDays(todayStr(),1):todayStr();
+/* Enric, 27 November: in a space with the working week on (workWeekOn, decision 35; Trabajo by default) the day after a Friday's close is
+   Monday: Cerrar el día moves there, the closed Hoy shows it, and the evening rule proposes it. Elsewhere it is tomorrow */
+function nextOpenDay(){ let d=addDays(todayStr(),1); if(typeof workWeekOn==='function'&&workWeekOn()) while(isWeekend(d)) d=addDays(d,1); return d; }
+// «mañana» or «el lunes» (cap: «Mañana», «El lunes»); a: «a mañana», «al lunes»
+const openDayWords = (d, cap) => { const w=d===addDays(todayStr(),1)?'mañana':'el '+DIAS_L[new Date(d+'T00:00:00').getDay()]; return cap?w[0].toUpperCase()+w.slice(1):w; };
+const openDayName = d => d===addDays(todayStr(),1)?'Mañana':DIAS_FULL[new Date(d+'T00:00:00').getDay()]; // «Mañana» or «Lunes», for a button or a title
+const toOpenDay = d => d===addDays(todayStr(),1)?'a mañana':'al '+DIAS_L[new Date(d+'T00:00:00').getDay()];
+const hoyAddDate = () => isEvening()?nextOpenDay():todayStr();
 // The toast after adding from Hoy: those that went to tomorrow are not in the list, so it says where they went
-const forTomorrow = dates => dates.length>0 && dates.every(d=>d===addDays(todayStr(),1));
+// Added from Hoy for a day that is not in its list: tomorrow, or the evening rule's day (Monday after a Friday in Trabajo); the toast names it
+const forTomorrow = dates => dates.length>0 && dates.every(d=>d===dates[0]) && (dates[0]===addDays(todayStr(),1)||dates[0]===nextOpenDay());
+const forTomorrowText = dates => openDayWords(dates[0]); // «mañana» or «el lunes»
 /* Close the day on every device (owner, 3 November). Space.closedDay (Supabase spaces.closed_day, 0009_closed_day.sql) is the day Cerrar el
    día was confirmed in that space; null when open. The day is closed while it equals today: midnight opens it again by itself. While closed,
    Hoy shows what it will show tomorrow (dated tomorrow, a deadline tomorrow, a review day tomorrow; nothing carried), under the line
@@ -350,7 +359,7 @@ const forTomorrow = dates => dates.length>0 && dates.every(d=>d===addDays(todayS
 const isClosed = sp => { sp=sp||space(); return !!sp && sp.closedDay===todayStr(); };
 function setClosedDay(on, how){ const sp=space(); if(!sp) return; const v=on?todayStr():null; if(on?isClosed(sp):!isClosed(sp)) return; // a day of the past is open already
   sp.closedDay=v; sp.modified=new Date().toISOString(); save(); log('info', on?'Día cerrado':'Día reabierto', {space:sp.name, how}); }
-function closedHoyList(){ const tm=addDays(todayStr(),1); return orderTasks(spaceTasks().filter(x=>isOpen(x)&&(x.date===tm||x.deadline===tm))); }
+function closedHoyList(){ const tm=nextOpenDay(); return orderTasks(spaceTasks().filter(x=>isOpen(x)&&(x.date===tm||x.deadline===tm))); }
 const hoyShown = () => isClosed()?closedHoyList():pendingFor('hoy'); // what the Hoy list shows: its count and its hours
 /* Decision 60b: Tareas olvidadas. A pending task with no date, no deadline and not in Ahora that nothing has changed for 30 days or more.
    The group Sin fecha of Todas offers "Repasar N olvidadas", the walk of the reviews (reviewStart('forgot')). The rows carry no mark */

@@ -22,9 +22,11 @@ function cmUnread(x){ if(!x||!x.share) return 0; const me=shMe(), r=x.readAt||''
 function cmBadgeHTML(x){ const n=cmUnread(x); return n?'<span class="icm" title="'+(n===1?'1 comentario sin leer':n+' comentarios sin leer')+'">'+CMI.bubble+'<b>'+n+'</b></span>':''; }
 
 /* ---------- Actions ---------- */
-// Read up to the newest comment too: its time is the author's clock, which may run ahead of this one (else it would stay unread, and the detail would mark it again and again)
-function cmMarkRead(x){ if(!x||!x.share||!cmUnread(x)) return; const now=new Date().toISOString();
-  x.readAt=DB.shareComments.reduce((m,c)=>c&&c.taskId===x.id&&(c.created||'')>m?c.created:m, now); x.vmod=now; save(); }
+/* Read up to now, this device's time. A comment stamped later by a clock running ahead stays unread until that time comes; with nothing
+   new to mark nothing is written (the detail would otherwise mark it again on every redraw). Returns whether it marked something */
+function cmMarkRead(x){ if(!x||!x.share) return false; const me=shMe(), now=new Date().toISOString(), r=x.readAt||'';
+  if(!DB.shareComments.some(c=>c&&c.taskId===x.id&&c.kind!=='nudge'&&c.addedBy&&c.addedBy!==me&&(c.created||'')>r&&(c.created||'')<=now)) return false;
+  x.readAt=now; x.vmod=now; save(); return true; }
 function addComment(taskId, text){ const x=task(taskId), me=shMe(), v=String(text||'').trim(); if(!x||!x.share||!me||!v) return null;
   const now=new Date().toISOString(), c={id:uid(), taskId, kind:'comment', body:v, toUser:null, groupId:null, seen:null, addedBy:me, created:now, modified:now};
   batch(()=>{ DB.shareComments.push(c); x.readAt=now; x.vmod=now; save(); }); haptic(6); log('info','Comentario añadido'); return c; }
@@ -89,7 +91,7 @@ function cmSend(box){ const ta=box.querySelector('[data-role=cmtadd]'); if(!ta) 
   ta.value=''; cmGrow(ta); const id=box.dataset.cmts; render();
   const again=document.querySelector('.cmts[data-cmts="'+CSS.escape(id)+'"] [data-role=cmtadd]'); if(again&&again!==document.activeElement) again.focus(); } // the field stays ready for the next one
 function bindComments(scope){ const box=scope.querySelector('.cmts[data-cmts]'); if(!box) return; const x=task(box.dataset.cmts);
-  if(x&&cmUnread(x)) setTimeout(()=>{ const y=task(box.dataset.cmts); if(y&&cmUnread(y)){ cmMarkRead(y); render(); } }, 400); // opening the task reads its comments
+  if(x&&cmUnread(x)) setTimeout(()=>{ const y=task(box.dataset.cmts); if(y&&cmMarkRead(y)) render(); }, 400); // opening the task reads its comments (a redraw only when something was marked)
   if(box._cb) return; box._cb=1;
   box.addEventListener('input', e=>{ if(e.target.matches('[data-role=cmtadd]')) cmGrow(e.target); });
   box.addEventListener('keydown', e=>{ if(e.target.matches('[data-role=cmtadd]')&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){ e.preventDefault(); cmSend(box); } });

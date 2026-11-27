@@ -257,10 +257,16 @@ async function appTests(browser){
   await ep.evaluate(()=>{ openDetail('e1'); }); await ep.waitForTimeout(600); await ep.evaluate(()=>{ const c=document.querySelector('#desk .pane .cmts'); if(c) c.scrollIntoView({block:'center'}); }); await ep.waitForTimeout(200); await shot(ep, 'e5-comentarios');
   check('nudge_seen', x==='visto' && !!nu[0].id && !!fake.t.shared_comments.get(nu[0].id).seen && await vp.evaluate(()=>!cmNudgesForMe().length&&!nudgeBannerHTML()), x);
   /* v0.40.2: the corrections of the review of 19 November */
-  // A comment stamped by a clock ahead of this one is read once and for all (no endless marking while the detail is open)
-  x=await vp.evaluate(()=>{ const t=task('e1'), fut=new Date(Date.now()+120e3).toISOString(); DB.shareComments.push({id:'cmfut', taskId:'e1', kind:'comment', body:'Del futuro', toUser:null, groupId:null, seen:null, addedBy:t.share, created:fut, modified:fut});
-    const a=cmUnread(t); cmMarkRead(t); const b=cmUnread(t); DB.shareComments=DB.shareComments.filter(c=>c.id!=='cmfut'); save(); return {a, b}; });
-  check('fix_read_clock', x.a===1 && x.b===0, x);
+  // A comment stamped by a clock ahead of this one: no endless marking while the detail is open, and a comment that comes after reading
+  // from a clock that is right is never hidden (v0.40.3: read up to this device's time, nothing written when there is nothing new)
+  x=await vp.evaluate(()=>{ const t=task('e1'), now=Date.now(), r0=t.readAt; t.readAt=new Date(now).toISOString(); // what was here is read
+    const mk=(id, c)=>({id, taskId:'e1', kind:'comment', body:'x', toUser:null, groupId:null, seen:null, addedBy:t.share, created:c, modified:c});
+    DB.shareComments.push(mk('cmfut', new Date(now+120e3).toISOString())); const v0=t.vmod;
+    const a=cmUnread(t), m1=cmMarkRead(t), v1=t.vmod;
+    while(Date.now()<now+3){} DB.shareComments.push(mk('cmnow', new Date(now+1).toISOString())); const m2=cmMarkRead(t), b=cmUnread(t), m3=cmMarkRead(t);
+    DB.shareComments.push(mk('cmlater', new Date(Date.parse(t.readAt)+1).toISOString())); const c=cmUnread(t);
+    DB.shareComments=DB.shareComments.filter(o=>!/^cm(fut|now|later)$/.test(o.id)); t.readAt=r0; save(); return {a, m1, same:v1===v0, m2, b, m3, c}; });
+  check('fix_read_clock', x.a===1 && x.m1===false && x.same && x.m2===true && x.b===1 && x.m3===false && x.c===2, x);
   // This person's own review day leaves the common part (and its Aplazada mark) alone; Deshacer of a completion gives it back
   x=await vp.evaluate(rd=>{ const t=task('e1'), m0=t.modified, c0=!!t.carried, d0=t.date; updTask('e1', {status:'waiting', date:rd, waitingFor:null});
     const a={m:t.modified===m0, c:!!t.carried===c0, st:t.status, d:t.date, cd:t.cdate};
@@ -272,8 +278,14 @@ async function appTests(browser){
   x={own:await ep.evaluate(()=>shDeleteText([task('e1')])), got:await vp.evaluate(()=>shDeleteText([task('e1')]))};
   check('fix_delete_text', /se eliminará también para Víctor/.test(x.own) && /^Saldrás de ".*", que te compartió Enric/.test(x.got), x);
   // A text that did not open never goes up in place of the real one
-  x=await ep.evaluate(()=>{ const r=shTaskRecs([Object.assign({}, task('e1'), {cxBad:['title']})], [])[0], row=syncNoPlaceholder('shared_tasks', r, syncToRow('shared_tasks', r)); return {t:r.title, has:'title' in row, notes:'notes' in row}; });
+  x=await ep.evaluate(()=>{ const r=shTaskRecs([Object.assign({}, task('e1'), {cxBad:['title'], title:CRYPTO_PLACEHOLDER})], [])[0], row=syncNoPlaceholder('shared_tasks', r, syncToRow('shared_tasks', r)); return {t:r.title, has:'title' in row, notes:'notes' in row}; });
   check('fix_unreadable', x.t==='(texto no legible)' && !x.has && x.notes, x);
+  // A text that did not open, written here again (the detail types through saveEdit), goes up; the one still unreadable does not
+  x=await ep.evaluate(()=>{ const y=Object.assign({}, task('e1'), {cxBad:['title','notes'], notes:CRYPTO_PLACEHOLDER, title:'Escrito aquí'});
+    const r=shTaskRecs([y], [])[0], z=Object.assign({}, task('e1'), {cxBad:['notes'], notes:CRYPTO_PLACEHOLDER});
+    saveEdit(z, {notes:'Notas nuevas'}); clearTimeout(editSaveT); editSaveT=null; editPatch=null;
+    return {title:r.title, notes:r.notes, bad:r.cxBad, cleared:!z.cxBad, sent:shTaskRecs([z], [])[0].notes}; });
+  check('fix_unreadable_typed', x.title==='Escrito aquí' && x.notes==='(texto no legible)' && JSON.stringify(x.bad)==='["notes"]' && x.cleared && x.sent==='Notas nuevas', x);
   // A step ticked here is not taken away by an older-looking copy from elsewhere merged before the upload
   x=await ep.evaluate(()=>{ const t=task('e1'), st0=DB.subtasks.filter(s=>s.taskId==='e1'), rec=shTaskRecs([t], st0)[0], now=new Date().toISOString();
     const row=Object.assign(syncToRow('shared_tasks', Object.assign({}, rec, {title:'Título de otro', modified:new Date(Date.parse(now)-1).toISOString()})), {server_ts:now});
@@ -289,6 +301,20 @@ async function appTests(browser){
     updTask('e1', {postponed:null, carriedSince:null}); return r; });
   check('fix_tally', x.p===3 && x.cs===addDays(today(),-5), x);
   await synced(ep); await vp.evaluate(()=>syncRun('prueba')); await synced(vp);
+  /* v0.40.3 (Enric's log of 27 November): at start the task keys are not in memory and two pulls need them at once; the second waited for
+     nothing and failed the pass («Las claves del equipo no están todavía en este dispositivo») */
+  x=await vp.evaluate(async()=>{ SHK.raw.clear(); SHK.key.clear(); TM.priv=null; TM.keyP=null;
+    const ids=[...new Set(DB.shareMembers.filter(m=>m&&m.userId===shMe()&&m.key).map(m=>m.taskId))];
+    const r=await Promise.allSettled([shKeysFor(null, ids), shKeysFor(null, ids)]);
+    return {n:ids.length, st:r.map(o=>o.status), err:r.filter(o=>o.status==='rejected').map(o=>String(o.reason&&o.reason.message||o.reason)), keys:ids.filter(id=>SHK.key.has(id)).length}; });
+  check('fix_keys_race', x.n>0 && x.st.every(s=>s==='fulfilled') && x.keys===x.n, x);
+  // An opening of the team's key for an account that is gone (teamReset moves keyGen on) writes nothing; the next one opens it
+  x=await vp.evaluate(async()=>{ TM.priv=null; TM.keyP=null; const p=teamKeys(); TM.keyGen++; await p; const gone=TM.priv===null; await teamKeys(); return {gone, back:!!TM.priv}; });
+  check('fix_keys_gone', x.gone && x.back, x);
+  // Deshacer of a completion leaves alone a date changed meanwhile (only a waiting task gets its own review day back)
+  x=await vp.evaluate(d6=>{ const y=addTask({title:'Prueba de Deshacer', date:todayStr()}); completeTask(y.id); task(y.id).date=d6; undoFn();
+    const r={st:task(y.id).status, d:task(y.id).date}; DB.tasks=DB.tasks.filter(o=>o.id!==y.id); save(); return r; }, addDays(today(),6));
+  check('fix_undo_date', x.st==='pending' && x.d===addDays(today(),6), x);
   // Víctor postpones it (a later day): an event by him
   await vp.evaluate(d=>{ const t=task('e1'); updTask('e1', dayPatch(t, d)); }, D4); await synced(vp);
   check('event_later', (fake.sharedEvents||[]).some(e=>e.kind==='later'&&e.actor_id===UV.uid), fake.sharedEvents);

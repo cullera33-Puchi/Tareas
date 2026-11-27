@@ -2,7 +2,7 @@
 /* Tareas. Core: version, log, utilities, data (DB in localStorage), UI state, Deshacer toast and the task actions.
    A classic script: index.html loads every file of js/ in order and they share their global names. Only declarations and
    listeners run at load; the start itself (first screen, timers, sync, service worker) is in boot.js, the last file. */
-const APP_VERSION = '0.40.2';
+const APP_VERSION = '0.40.3';
 let pendingSW = null; // service worker installed and waiting to take over
 let updateRequested = false; // the user asked for the waiting worker to take over
 
@@ -240,6 +240,7 @@ function batch(fn){ saveHold++; try{ return fn(); } finally{ if(--saveHold===0 &
 // editPatch keeps what is waiting, so a reload from another window can put it back. Any save() writes it too.
 let editSaveT=null, editPatch=null;
 function saveEdit(x, patch){ Object.assign(x, patch, {modified:new Date().toISOString()}); dataVer++;
+  if(x.cxBad){ x.cxBad=x.cxBad.filter(f=>!(f in patch)); if(!x.cxBad.length) delete x.cxBad; } // a text that did not open, written here again (decision 88)
   editPatch={id:x.id, patch:Object.assign(editPatch&&editPatch.id===x.id?editPatch.patch:{}, patch, {modified:x.modified})};
   clearTimeout(editSaveT); editSaveT=setTimeout(save, 400); }
 function flushEdits(){ if(editSaveT) save(); }
@@ -687,11 +688,11 @@ function applyDone(id, done){ const x=task(id); if(!x||(x.status==='done')===don
   dropNext(x); const t=todayStr(); updTask(id, x.date&&x.date<t ? dayPatch(x, t, {status:'pending', completed:null, carried:true}) : {status:'pending', completed:null}); return null; } // a reopened task never comes back overdue (decision 8.5), as rollOver
 // Deshacer of a completion: the task pending (or waiting, decision 41) again as it was (in Ahora if it was there), without the next one of its series
 function undoDone(o){ const x=task(o.id); if(!x) return; if(x.status==='done'&&o.status!=='done') dropNext(x); const p={status:o.status, completed:o.completed};
-  ['date','carried'].forEach(k=>{ if(k in o) p[k]=o[k]; }); if(o.focus||x.focus) p.focus=o.focus||null; updTask(o.id, p); } // focus only when it was or is set: no new key on other tasks
+  ['date','carried'].forEach(k=>{ if(k in o&&o[k]!==undefined) p[k]=o[k]; }); if(o.focus||x.focus) p.focus=o.focus||null; updTask(o.id, p); } // focus only when it was or is set: no new key on other tasks
 const doneSnap = x => ({id:x.id, status:x.status, completed:x.completed, date:x.date, carried:x.carried, focus:x.focus||null});
 function completeTask(id, silent){
   const x=task(id); if(!x) return;
-  const was = x.status, prev=was==='done'?{id, status:was, completed:null, focus:x.focus||null}:doneSnap(x); const nx=applyDone(id, was!=='done'); // a waiting task completes too (decision 41); its date back on Deshacer (the review day of a shared one, v0.40.0)
+  const was = x.status, prev=was==='waiting'?doneSnap(x):{id, status:was, completed:null, focus:x.focus||null}; const nx=applyDone(id, was!=='done'); // a waiting task completes too (decision 41); its date back on Deshacer (the review day of a shared one, v0.40.0), no other date
   if(was!=='done'){ haptic(12); if(!silent) toast(doneText(1, nx), ()=>undoDone(prev)); }
   else haptic(8);
 }

@@ -20,7 +20,7 @@
    - Never logged: any text of a task, a phrase, a suggestion or a key. */
 const TEAM_KEY='tareas-team', TEAM_QUOTA_DEFAULT=52428800, TEAM_NOTICE_WAIT=4*3600e3;
 const TM={ state:undefined, for:null, me:null, at:0, force:false, dir:[], dirAt:0, recv:[], recvAt:0, recvBusy:false, list:null, listAt:0, inbox:null,
-  priv:null, pub:null, keyKid:null, keyOwner:null, keyP:null, deniedLogged:false, askedKey:false, noSpace:false, busy:false };
+  priv:null, pub:null, keyKid:null, keyOwner:null, keyP:null, keyGen:0, deniedLogged:false, askedKey:false, noSpace:false, busy:false };
 // Icons: «Avisar a…» (a speaker) and Recibidas (a tray with an arrow into it)
 const TI={ notice:mi('<path d="M3.5 10.5v3a1 1 0 001 1h2l5 4.5V5L6.5 9.5h-2a1 1 0 00-1 1z"/><path d="M15.5 9a4.5 4.5 0 010 6M18.5 6a8.5 8.5 0 010 12"/>'),
   recv:mi('<path d="M4 13.5v5h16v-5"/><path d="M12 3.5v10M8 9.5l4 4 4-4"/>'),
@@ -36,7 +36,7 @@ function teamCache(){ try{ const v=JSON.parse(localStorage.getItem(TEAM_KEY)||'n
 function teamCacheWrite(){ if(!SY||!SY.user||TM.for!==SY.user.id) return;
   try{ localStorage.setItem(TEAM_KEY, JSON.stringify({owner:SY.user.id, state:TM.state, me:TM.me, dir:TM.dir, recv:TM.recv, sent:TM.sent, followGone:[...followGone()]})); }catch(e){} }
 // A new account (or none): what was known of another one goes
-function teamReset(user){ SHK.raw.clear(); SHK.key.clear(); /* decision 88: the task keys of another account */ Object.assign(TM, {state:undefined, for:user?user.id:null, me:null, at:0, force:false, dir:[], dirAt:0, recv:[], recvAt:0, list:null, listAt:0, inbox:null, priv:null, pub:null, keyKid:null, keyOwner:null, keyP:null, deniedLogged:false, askedKey:false, noSpace:false, sent:[], sentAt:0, sentForce:false, followSig:null, followAt:0, followOff:0, followErr:false, followSkip:false, followGone:new Set()});
+function teamReset(user){ SHK.raw.clear(); SHK.key.clear(); /* decision 88: the task keys of another account */ TM.keyGen++; Object.assign(TM, {state:undefined, for:user?user.id:null, me:null, at:0, force:false, dir:[], dirAt:0, recv:[], recvAt:0, list:null, listAt:0, inbox:null, priv:null, pub:null, keyKid:null, keyOwner:null, keyP:null, deniedLogged:false, askedKey:false, noSpace:false, sent:[], sentAt:0, sentForce:false, followSig:null, followAt:0, followOff:0, followErr:false, followSkip:false, followGone:new Set()});
   const c=teamCache(); if(user&&c&&c.owner===user.id){ TM.state=['admin','member','denied'].includes(c.state)?c.state:undefined; TM.me=c.me||null; TM.dir=Array.isArray(c.dir)?c.dir:[]; TM.recv=Array.isArray(c.recv)?c.recv:[]; TM.sent=Array.isArray(c.sent)?c.sent:[]; TM.followGone=new Set(Array.isArray(c.followGone)?c.followGone:[]); }
   else { try{ localStorage.removeItem(TEAM_KEY); }catch(e){} } }
 
@@ -114,19 +114,19 @@ const teamImportPriv = pk8 => cryptoSubtle().importKey('pkcs8', pk8, {name:'ECDH
 /* One opening at a time, shared: whoever asks while it runs waits for it. A caller turned away instead found no key and failed its pass:
    at start the pulls of shared_tasks and shared_comments run at once (v0.37.2) and both need the team's key to open the task keys */
 function teamKeys(){ if(TM.keyP) return TM.keyP; const p=teamKeysOpen().finally(()=>{ if(TM.keyP===p) TM.keyP=null; }); TM.keyP=p; return p; }
-async function teamKeysOpen(){ const k=crKey(); if(!k||!CR.row) return; const user=SY.user;
+async function teamKeysOpen(){ const k=crKey(); if(!k||!CR.row) return; const user=SY.user, gen=TM.keyGen, live=()=>gen===TM.keyGen; // teamReset moves keyGen on
   if(TM.priv&&TM.keyOwner===user.id&&TM.keyKid===CR.kid&&CR.row.ecdh_pub===TM.pub) return;
   try{ const st=await teamKeyLoad();
-    if(st&&st.priv&&st.owner===user.id&&st.kid===CR.kid&&CR.row.ecdh_pub&&st.pub===CR.row.ecdh_pub){ Object.assign(TM, {priv:st.priv, pub:st.pub, keyKid:st.kid, keyOwner:st.owner}); return; }
+    if(st&&st.priv&&st.owner===user.id&&st.kid===CR.kid&&CR.row.ecdh_pub&&st.pub===CR.row.ecdh_pub){ if(live()) Object.assign(TM, {priv:st.priv, pub:st.pub, keyKid:st.kid, keyOwner:st.owner}); return; }
     if(CR.row.ecdh_pub&&CR.row.ecdh_priv){ const pk8=cryptoUnb64(await cryptoDec(k, CR.row.ecdh_priv, cryptoAad('crypto_keys','ecdh_priv'))), priv=await teamImportPriv(pk8);
-      await teamKeySave(priv, CR.row.ecdh_pub, CR.kid, user.id).catch(()=>{}); Object.assign(TM, {priv, pub:CR.row.ecdh_pub, keyKid:CR.kid, keyOwner:user.id}); log('info','Equipo: claves abiertas en este dispositivo'); return; }
+      if(!live()) return; await teamKeySave(priv, CR.row.ecdh_pub, CR.kid, user.id).catch(()=>{}); if(live()) Object.assign(TM, {priv, pub:CR.row.ecdh_pub, keyKid:CR.kid, keyOwner:user.id}); log('info','Equipo: claves abiertas en este dispositivo'); return; }
     const s=cryptoSubtle(), kp=await s.generateKey({name:'ECDH', namedCurve:'P-256'}, true, ['deriveBits']);
     const pub=cryptoB64(new Uint8Array(await s.exportKey('raw', kp.publicKey))), pk8=new Uint8Array(await s.exportKey('pkcs8', kp.privateKey));
     const enc=await cryptoEnc(k, cryptoB64(pk8), cryptoAad('crypto_keys','ecdh_priv'));
-    const ok=await SY.remote.cryptoPatch(user.id, {kid:CR.kid, ecdh_pub:null}, {ecdh_pub:pub, ecdh_priv:enc});
+    if(!live()) return; const ok=await SY.remote.cryptoPatch(user.id, {kid:CR.kid, ecdh_pub:null}, {ecdh_pub:pub, ecdh_priv:enc});
     if(!Array.isArray(ok)||!ok.length){ CR.force=true; log('info','Equipo: otro dispositivo ya ha creado las claves'); return; }
     const priv=await teamImportPriv(pk8); CR.row.ecdh_pub=pub; CR.row.ecdh_priv=enc;
-    await teamKeySave(priv, pub, CR.kid, user.id).catch(()=>{}); Object.assign(TM, {priv, pub, keyKid:CR.kid, keyOwner:user.id, dirForce:true}); log('info','Equipo: claves creadas'); }
+    if(!live()) return; await teamKeySave(priv, pub, CR.kid, user.id).catch(()=>{}); if(live()) Object.assign(TM, {priv, pub, keyKid:CR.kid, keyOwner:user.id, dirForce:true}); log('info','Equipo: claves creadas'); }
   catch(e){ log('warn','Equipo: las claves no están disponibles: '+(e&&e.message||e)); } }
 
 /* ---------- Recibidas ---------- */

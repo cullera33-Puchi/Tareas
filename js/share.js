@@ -45,7 +45,7 @@ const shStepsJSON = steps => JSON.stringify((steps||[]).filter(s=>s&&s.id).slice
 function shTaskRecs(tasks, subtasks){ const ids=shIds(tasks); if(!ids.size) return []; const by=new Map();
   (subtasks||[]).forEach(s=>{ if(s&&ids.has(s.taskId)){ let a=by.get(s.taskId); if(!a) by.set(s.taskId, a=[]); a.push(s); } });
   return tasks.filter(x=>x&&x.share).map(x=>{ const r={id:x.id, share:x.share, created:x.created, modified:x.modified, steps:shStepsJSON(by.get(x.id))}; SH_COMMON.forEach(k=>{ r[k]=x[k]; }); r.status=shCommonStatus(r.status); if(x.status==='waiting'&&'cdate' in x) r.date=x.cdate;
-    if(x.cxBad&&x.cxBad.length){ r.cxBad=x.cxBad.slice(); r.cxBad.forEach(f=>{ r[f]=CRYPTO_PLACEHOLDER; }); } return r; }); } // a text that did not open here never goes up (syncNoPlaceholder)
+    const bad=(x.cxBad||[]).filter(f=>f==='steps'||x[f]===CRYPTO_PLACEHOLDER); if(bad.length){ r.cxBad=bad; bad.forEach(f=>{ r[f]=CRYPTO_PLACEHOLDER; }); } return r; }); } // a text that did not open here never goes up (syncNoPlaceholder); one written here again does
 // v0.39.1: Por confirmar is each person's own (shared_views.waiting); the common part says pending. A common 'waiting' (written by v0.39.0) reads as pending
 const shCommonStatus = s => s==='waiting'?'pending':s;
 /* v0.40.0: the review day is this person's own too. While a shared task waits here, x.date is this person's review day (every list reads
@@ -116,7 +116,7 @@ const shKeysForget = () => { SHK.raw.clear(); SHK.key.clear();
   return cryptoKdbDo('readwrite', st=>{ const q=st.openCursor(); q.onsuccess=()=>{ const c=q.result; if(!c) return; if(String(c.key).startsWith('share:')) c.delete(); c.continue(); }; }); };
 const SH_AAD = (c, t) => cryptoTE.encode((t||'shared_tasks')+'.'+c);
 async function shSetKey(id, raw){ const k=await cryptoSubtle().importKey('raw', cryptoUnb64(raw), {name:'AES-GCM', length:256}, false, ['encrypt','decrypt']);
-  SHK.raw.set(id, raw); SHK.key.set(id, k); cryptoKdbDo('readwrite', s=>s.put({id:'share:'+id, key:k, owner:shMe()})).catch(()=>{}); return k; }
+  SHK.raw.set(id, raw); SHK.key.set(id, k); SH_NOKEY.delete(id); cryptoKdbDo('readwrite', s=>s.put({id:'share:'+id, key:k, owner:shMe()})).catch(()=>{}); return k; }
 async function shEnc(k, v, c, t){ if(v==null||v===''||(typeof v==='string'&&v.startsWith(SH_PREFIX))) return v;
   const iv=cryptoRandom(12), ct=new Uint8Array(await cryptoSubtle().encrypt({name:'AES-GCM', iv, additionalData:SH_AAD(c, t)}, k, cryptoTE.encode(String(v))));
   const out=new Uint8Array(12+ct.length); out.set(iv); out.set(ct, 12); return SH_PREFIX+cryptoB64(out); }

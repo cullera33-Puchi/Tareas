@@ -1,5 +1,15 @@
 # Registro de cambios
 
+## v0.40.3. Claves del equipo al abrir la app y revisión de la v0.40.2 (27 de noviembre de 2026)
+
+Registro de Enric del 27 de noviembre y revisión independiente del código de la v0.40.2. Pruebas nuevas en `rm-SH` (`fix_keys_race`, `fix_keys_gone`, `fix_unreadable_typed`, `fix_undo_date` y `fix_read_clock` rehecha), comprobadas contra el código anterior.
+
+- Al abrir la app, la primera pasada fallaba a veces con «Las claves del equipo no están todavía en este dispositivo» y se repetía 3 segundos después. Desde la v0.37.2 las tablas se piden a la vez, y `shared_tasks` y `shared_comments` necesitan la clave del equipo para abrir las claves de cada tarea, que al arrancar no están en memoria. La segunda petición encontraba la apertura en curso y fallaba sin esperar. `teamKeys` guarda la apertura como una promesa que esperan todos (`TM.keyP`), y una apertura de una cuenta que ya no está no escribe nada (`TM.keyGen`).
+- Comentarios (corrige la v0.40.2): marcar como leído hasta el comentario más reciente podía dejar la marca en una hora futura y ocultar comentarios posteriores de alguien con el reloj en hora. `cmMarkRead` vuelve a marcar hasta la hora del dispositivo y no escribe nada si no hay nada nuevo, así que el bucle de guardados de la v0.40.1 no vuelve. Un comentario fechado por un reloj adelantado se queda sin leer hasta que llega su hora.
+- Tareas compartidas con un texto que no se pudo descifrar (corrige la v0.40.2): lo escrito de nuevo en el detalle no se guardaba para los demás, porque el detalle guarda con `saveEdit` y la marca `cxBad` no se quitaba. `saveEdit` la quita, y `shTaskRecs` solo retiene los campos que siguen sin poder leerse.
+- Deshacer tras completar (corrige la v0.40.2): solo devuelve la fecha de una tarea por confirmar (su día de revisión). En las demás, una fecha cambiada entretanto por otra persona se mantiene.
+- Una clave de tarea que llega deja subir los cambios que esperaban y vuelve a avisar en el registro si falta otra vez (`SH_NOKEY`).
+
 ## v0.40.2. Correcciones de las tareas compartidas tras la revisión del código (19 de noviembre de 2026)
 
 Revisión de v0.39.0 a v0.40.1 (tareas compartidas, comentarios y recordatorios por la app). Pruebas nuevas `fix_*` en `rm-SH`, comprobadas contra el código anterior.

@@ -183,7 +183,7 @@ async function conflictTests(browser){
   // A real conflict is still counted, and the newer copy still wins
   await bp.evaluate(()=>syncRun('prueba')); await synced(bp);
   await ap.evaluate(()=>{ updTask('t3', {title:'Desde el iPhone'}); return syncRun('cambio'); }); await synced(ap);
-  await bp.clock.setSystemTime(new Date(Date.now()+60e3)); const q0 = (await passes(bp)).length;
+  await bp.clock.setSystemTime(new Date((await bp.evaluate(()=>Date.now()))+60e3)); const q0 = (await passes(bp)).length; // a minute on from this device's own clock (the real one may be earlier: before 08:06 it is)
   await bp.evaluate(()=>{ SY.quiet=true; try{ updTask('t3', {title:'Desde el ordenador, después'}); } finally{ SY.quiet=false; } return syncRun('cambio'); }); await synced(bp);
   const real = (await passes(bp)).slice(q0);
   check('real_conflict_counted', real.some(p=>p.conflictos===1) && fake.t.tasks.get('t3').title==='Desde el ordenador, después', {real, srv:fake.t.tasks.get('t3').title});

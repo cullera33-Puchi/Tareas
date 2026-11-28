@@ -7,7 +7,7 @@ Pedido por Enric el 27 de noviembre.
 - En un espacio con la semana laboral activada (opción «Solo de lunes a viernes», punto 35; Trabajo de inicio), el día siguiente a un viernes (o a un sábado) es el lunes: «Cerrar el día» ofrece «Todo al lunes» y mueve allí las tareas («3 tareas pasadas al lunes»), «Decidir una a una» ofrece «Lunes» en lugar de «Mañana», el pie dice «El lunes empieza con…», Hoy cerrado muestra las del lunes («Día cerrado. Lunes 23», segmento y título «Lunes») y la regla de las 18:30 propone el lunes para las tareas nuevas («Añadida para el lunes»). En los demás espacios no cambia nada. Código: `nextOpenDay`, `openDayName`, `openDayWords`, `toOpenDay` en `js/core.js`. Prueba nueva `rm-FV`.
 - La celda «Planificar el día» de arriba de Hoy desaparece (Enric no usa el recorrido); sigue en el menú de tres puntos de Hoy. Prueba `rm-PD` adaptada.
 - El aviso al añadir desde Hoy nombra el día real de la tarea («Añadida para mañana» o «para el lunes»), y Hoy cerrado sin nada dice «Nada para el lunes todavía».
-- `rm-C`, `rm-LH` y `rm-P` dejan de depender del día de la semana.
+- `rm-C`, `rm-LH` y `rm-P` dejan de depender del día de la semana, y `rm-AU` de la hora (antes de las 08:06 su segundo dispositivo retrasaba el reloj).
 
 ## v0.40.3. Claves del equipo al abrir la app y revisión de la v0.40.2 (27 de noviembre de 2026)
 

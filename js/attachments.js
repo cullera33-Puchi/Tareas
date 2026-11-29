@@ -18,7 +18,7 @@
    - Screens: the Adjuntos group of the detail (iPhone and inspector), the photo viewer (openViewer) and the recorder (recordSheet).
      Object URLs are made when a file is shown and revoked once nothing on screen shows it (fuGC). */
 const FILES_DB='tareas-files', ATT_BUCKET='attachments';
-const ATT_EXT={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/heic':'heic','image/gif':'gif','audio/mp4':'m4a','audio/x-m4a':'m4a','audio/aac':'aac','audio/webm':'webm','audio/ogg':'ogg','audio/mpeg':'mp3','audio/wav':'wav'};
+const ATT_EXT={'image/svg+xml':'svg','image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/heic':'heic','image/gif':'gif','audio/mp4':'m4a','audio/x-m4a':'m4a','audio/aac':'aac','audio/webm':'webm','audio/ogg':'ogg','audio/mpeg':'mp3','audio/wav':'wav'};
 let FILE_CAP=200*1024*1024, REC_MAX_MS=10*60*1000; // decisions 29.3 and 29.2 (a test lowers them)
 const PHOTO_MAX=2048, PHOTO_Q=0.82, THUMB_SIDE=320, THUMB_Q=0.72, SIGN_TTL=300, AUDIO_BPS=48000; // decision 29.1; voice quality for 29.2
 const baseMime = m => String(m||'').split(';')[0].trim().toLowerCase();
@@ -103,6 +103,7 @@ function attDownload(a){ if(FDL.has(a.id)) return FDL.get(a.id);
 async function attThumbUrl(a){ const u=fuGet(a.id,'t'); if(u) return u;
   let tb=await FS.getThumb(a.id).catch(()=>null);
   if(!tb){ const f=await attFile(a); if(!f) return null;
+    if(isInk(a)){ try{ const sk=inkParse(await f.text()); if(sk){ tb=await canvasBlob(inkCanvas(sk, THUMB_SIDE*1.4/INK_W), 'image/jpeg', THUMB_Q); FS.putThumb(a.id, tb).catch(()=>{}); return fuMake(a.id,'t',tb); } }catch(e){} } // a handwritten page: drawn from its strokes (js/ink.js)
     try{ const img=await decodeImage(f); try{ tb=await drawJpeg(img, thumbSize(img.w, img.h), THUMB_Q); } finally{ img.close(); } FS.putThumb(a.id, tb).catch(()=>{}); }
     catch(e){ log('warn','Miniatura no generada: '+(e&&e.message||e)); tb=f; } }
   return fuMake(a.id,'t',tb); }
@@ -164,9 +165,9 @@ function putAttachments(list){ (list||[]).forEach(a=>{ if(!DB.attachments.some(x
 const UQ={running:false, timer:0, retry:0};
 function attFlushSoon(ms){ clearTimeout(UQ.timer); UQ.timer=setTimeout(attFlush, ms==null?400:ms); }
 async function attFlush(){ if(UQ.running||!SY||!SY.user||!SY.remote.fileUpload||!navigator.onLine||syncMissing('attachments')||cryptoLocked()||teamHold()) return; // decision 71.1: a member uploads only once encrypted // decision 63a: uploads wait for the key
-  const user=SY.user.id, todo=DB.attachments.filter(a=>!a.path&&!syncDemoId(a.id)&&task(a.taskId)&&!syncDemoId(a.taskId)).map(a=>a.id); if(!todo.length) return;
+  const user=SY.user.id, todo=DB.attachments.filter(a=>!a.path&&!syncDemoId(a.id)&&inkHost(a.taskId)&&!syncDemoId(a.taskId)).map(a=>a.id); // of a task, or of a project note (its pages, js/ink.js) if(!todo.length) return;
   UQ.running=true; let done=0, size=0;
-  try{ for(const id of todo){ if(!SY.user||SY.user.id!==user||!navigator.onLine) break; const a=att(id); if(!a||a.path||!task(a.taskId)) continue;
+  try{ for(const id of todo){ if(!SY.user||SY.user.id!==user||!navigator.onLine) break; const a=att(id); if(!a||a.path||!inkHost(a.taskId)) continue;
       const blob=await FS.getFile(id).catch(()=>null); if(!blob){ if(AST.get(id)!=='none'){ AST.set(id,'none'); log('warn','Adjunto sin archivo en este dispositivo: no se puede subir', {id}); } continue; }
       const mime=baseMime(a.mime)||baseMime(blob.type), path=user+'/'+a.taskId+'/'+id+'.'+(ATT_EXT[mime]||'bin'), t0=Date.now();
       if(!teamUploadFits(blob.size)) break; // decision 63c: the quota is full, the files wait on the device
@@ -189,15 +190,18 @@ function attNote(taskId){ const all=attOf(taskId); if(!all.length) return ''; co
   return 'Subiendo '+n+(n===1?' adjunto':' adjuntos')+' a tu cuenta.'; }
 
 /* ---------- The Adjuntos group of the detail ---------- */
-function attGroupHTML(x){ const ps=attOf(x.id,'photo'), as=attOf(x.id,'audio'), note=attNote(x.id);
-  const tile=a=>{ const u=fuGet(a.id,'t'), st=AST.get(a.id), miss=!u&&(st==='err'||st==='none'||st==='off');
-    return '<button class="att-ph'+(u?'':miss?' miss':' wait')+'" data-att="'+esc(a.id)+'" aria-label="Foto'+(miss?' no disponible':'')+'"><img data-att-img="'+esc(a.id)+'" alt="" draggable="false"'+(u?' src="'+u+'"':'')+'></button>'; };
+// A photo, or a handwritten page (js/ink.js): the same tile, the page with a pen on its corner
+function attTileHTML(a){ const u=fuGet(a.id,'t'), st=AST.get(a.id), miss=!u&&(st==='err'||st==='none'||st==='off'), ink=isInk(a);
+    return '<button class="att-ph'+(ink?' inkp':'')+(u?'':miss?' miss':' wait')+'" data-att="'+esc(a.id)+'" aria-label="'+(ink?'Página a mano':'Foto')+(miss?' no disponible':'')+'"><img data-att-img="'+esc(a.id)+'" alt="" draggable="false"'+(u?' src="'+u+'"':'')+'>'+(ink?'<i class="att-ink">'+INKI.pen+'</i>':'')+'</button>'; }
+function attGroupHTML(x){ const ps=attOf(x.id,'photo'), as=attOf(x.id,'audio'), note=attNote(x.id), tile=attTileHTML;
   const row=a=>'<div class="vn att-au" data-au="'+esc(a.id)+'"><div class="vn-bg r"><button data-aact="del">Eliminar</button></div><div class="vn-c au-c">'+
     '<button class="au-play" data-aact="play" aria-label="Reproducir">'+I.play+I.pause+'</button><div class="au-body"><div class="au-top"><span class="au-name">Nota de voz, '+esc(fmtDateTime(a.created).toLowerCase())+'</span>'+
     '<span class="au-t"><span class="au-cur">0:00</span> de '+fmtDur(a.durationMs)+'</span></div><div class="au-bar" data-aact="seek"><i></i></div></div></div></div>';
   return '<div class="group-title">Adjuntos</div><div class="group att-group">'+(ps.length?'<div class="att-grid">'+ps.map(tile).join('')+'</div>':'')+as.map(row).join('')+
     '<button class="cell link" data-act="attPhoto"'+(UI.wide?' title="También puedes arrastrar fotos aquí"':'')+'>'+I.photo+'<span class="lbl">Añadir foto</span></button>'+
-    '<button class="cell link" data-act="attAudio">'+I.wave+'<span class="lbl">Nota de voz</span></button></div>'+(note?'<div class="footnote att-note">'+note+'</div>':''); }
+    '<button class="cell link" data-act="attAudio">'+I.wave+'<span class="lbl">Nota de voz</span></button>'+
+    '<button class="cell link" data-act="attInk">'+INKI.pen+'<span class="lbl">Nota a mano</span></button>'+
+    (ps.length?'<button class="cell link" data-act="inkClaude">'+INKI.claude+'<span class="lbl">Acta con Claude</span></button>':'')+'</div>'+(note?'<div class="footnote att-note">'+note+'</div>':''); }
 // After a draw: the thumbnails not in memory yet come from the device (or are downloaded); the audio rows show the one playing
 function attHydrate(root){ if(!root) return;
   root.querySelectorAll('img[data-att-img]:not([src])').forEach(img=>{ const a=att(img.dataset.attImg); if(!a) return;
@@ -235,6 +239,7 @@ function apTick(){ const el=AP.el; if(!el||!AP.id) return; const d=isFinite(el.d
 function audioMenu(id, ev){ const el=document.querySelector('.vn[data-au="'+CSS.escape(id)+'"]'); const at=ev&&ev.clientX!=null&&UI.wide?{x:ev.clientX, y:ev.clientY}:{anchor:el};
   popMenu(Object.assign(at, {groups:[[{label:AP.id===id&&AP.el&&!AP.el.paused?'Pausar':'Reproducir', icon:MI.play, fn:()=>apToggle(id)}],[{label:'Eliminar nota de voz', icon:MI.trash, red:true, fn:()=>deleteAttachment(id)}]]})); }
 function photoMenu(id, ev){ const a=att(id); if(!a) return; const at=ev&&ev.clientX!=null?{x:ev.clientX, y:ev.clientY}:{anchor:document.querySelector('.att-ph[data-att="'+CSS.escape(id)+'"]')};
+  if(isInk(a)){ popMenu(Object.assign(at, {groups:[[{label:'Seguir escribiendo', icon:MI.eye, fn:()=>inkOpen(a.taskId, id)}],[{label:'Eliminar página', icon:MI.trash, red:true, fn:()=>inkDelete(id)}]]})); return; }
   popMenu(Object.assign(at, {groups:[[{label:'Abrir', icon:MI.eye, fn:()=>openViewer(a.taskId, id)}],[{label:'Eliminar foto', icon:MI.trash, red:true, fn:()=>deleteAttachment(id)}]]})); }
 
 /* ---------- Recording ---------- */

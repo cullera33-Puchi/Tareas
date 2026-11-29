@@ -271,7 +271,8 @@ function syncMerge(W, st, table, rows, stats){
     if(!takeRemote){ if(tally&&(tally.postponed!==(local.postponed||null)||tally.carriedSince!==(local.carriedSince||null))){ Object.assign(W[list][i], tally); stats.updated++; } return; } // counted as a change, so the merged copy is kept
     if(!remote){ W[list][i]=null; removed=true; stats.removed++;
       if(table==='tasks'){ W.voiceNotes.forEach((v,j)=>{ if(v&&v.taskId===id){ W.voiceNotes[j]=null; } }); W.attachments.forEach((a,j)=>{ if(a&&a.taskId===id){ W.attachments[j]=null; } }); W.subtasks.forEach((s,j)=>{ if(s&&s.taskId===id){ W.subtasks[j]=null; } }); }
-      if(table==='projects') W.projectNotes.forEach((n,j)=>{ if(n&&n.projectId===id){ W.projectNotes[j]=null; } }); return; } // a task deleted elsewhere takes its notes, attachments and steps; a project its notes (decision 47)
+      if(table==='projects') W.projectNotes.forEach((n,j)=>{ if(n&&n.projectId===id){ W.projectNotes[j]=null; W.attachments.forEach((a,k)=>{ if(a&&a.taskId===n.id) W.attachments[k]=null; }); } });
+      if(table==='project_notes') W.attachments.forEach((a,j)=>{ if(a&&a.taskId===id){ W.attachments[j]=null; } }); return; } // and a note its handwritten pages (js/ink.js) // a task deleted elsewhere takes its notes, attachments and steps; a project its notes (decision 47)
     const keep={}; Object.keys(local).forEach(k=>{ if(!(k in lrow) && !SYNC_FIELDS[table].some(f=>f[0]===k)) keep[k]=local[k]; }); // fields this model does not sync stay
     SYNC_FIELDS[table].forEach(([f,c,k])=>{ if(syncNullable(k)&&!(c in row)&&local[f]!=null) keep[f]=local[f]; }); // and a column the server lacks keeps the device's value
     W[list][i]=Object.assign(keep, remote, tally||{}); stats.updated++;
@@ -561,7 +562,7 @@ async function syncOtherPending(){ const st=syncState(), clean=syncTime(st.clean
       if(k===undefined||k==='x'){ n++; return; } // never seen by the server, or back after its deletion went up
       if(firstOnly||dirty.has(table+':'+rec.id)||syncTime(rec.modified)>since){ if(syncSig(syncToRow(table, rec))!==k) n++; } });
     Object.keys(known).forEach(id=>{ if(known[id]!=='x'&&!here.has(id)&&!syncDemoId(id)) n++; }); }); // deleted here, not sent
-  const waiting=new Set(DB.attachments.filter(a=>a&&!a.path&&!syncDemoId(a.id)&&!syncDemoId(a.taskId)&&task(a.taskId)).map(a=>a.id));
+  const waiting=new Set(DB.attachments.filter(a=>a&&!a.path&&!syncDemoId(a.id)&&!syncDemoId(a.taskId)&&inkHost(a.taskId)).map(a=>a.id));
   if(waiting.size){ const metas=await syncWithin(FS.allMeta().catch(()=>null), 3000); if(!metas) return -1;
     metas.forEach(m=>{ if(m&&m.pending&&waiting.has(m.id)) n++; }); }
   return n; }
@@ -609,7 +610,7 @@ async function syncSwitchAccount(force){ if(!syncOtherOwner()||SY.switching) ret
   const prevSync=localStorage.getItem(SYNC_KEY);
   // the account's sync state starts empty, as a first connection that has nothing to merge (and needs no backup: the device will be empty)
   if(!syncWrite({user:{id:user.id, email:user.email||''}, firstFor:user.id, known:{}, cursor:{}, del:{}})){ fail('No se pudo cambiar de cuenta. No se ha cambiado nada'); return; }
-  const keep={}, s=DB.settings||{}; ['theme','tipsSeen','shakeUndo','colWidths','paneWidth','hap','weekMode','weekTray','calMode','pitFold'].forEach(k=>{ if(k in s) keep[k]=s[k]; });
+  const keep={}, s=DB.settings||{}; ['theme','eink','tipsSeen','shakeUndo','colWidths','paneWidth','hap','weekMode','weekTray','calMode','pitFold'].forEach(k=>{ if(k in s) keep[k]=s[k]; });
   const fresh=blank(); Object.assign(fresh.settings, keep);
   try{ localStorage.setItem(KEY, JSON.stringify(fresh)); }
   catch(e){ // the data stay the old account's: so does its sync state (or one that only knows the owner: its next pass then only sends)

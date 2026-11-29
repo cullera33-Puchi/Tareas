@@ -2,7 +2,7 @@
 /* Tareas. Core: version, log, utilities, data (DB in localStorage), UI state, Deshacer toast and the task actions.
    A classic script: index.html loads every file of js/ in order and they share their global names. Only declarations and
    listeners run at load; the start itself (first screen, timers, sync, service worker) is in boot.js, the last file. */
-const APP_VERSION = '0.40.4';
+const APP_VERSION = '0.41.0';
 let pendingSW = null; // service worker installed and waiting to take over
 let updateRequested = false; // the user asked for the waiting worker to take over
 
@@ -265,7 +265,11 @@ function save(){
 DB = load();
 let SY=null; // sync state (block 8), set up by the SYNC block below; null while the app is local only
 try{ navigator.storage && navigator.storage.persist && navigator.storage.persist(); }catch(e){}
-function applyTheme(){ const t=DB.settings.theme||'auto'; if(t==='auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme',t);
+/* Enric, 29 November (Boox Note Air4 C): «Pantalla de tinta electrónica», a setting of this device. Light colours always, no animations,
+   no translucency, darker greys and lines: an e-ink screen leaves a trace of every movement and loses pale tones */
+const einkOn = () => !!(DB&&DB.settings&&DB.settings.eink);
+function applyTheme(){ const ek=einkOn(), t=ek?'light':(DB.settings.theme||'auto'); document.documentElement.classList.toggle('eink', ek);
+  if(t==='auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme',t);
   // Browser and status bar tint: a chosen theme overrides both metas; in auto each one keeps its media query
   document.querySelectorAll('meta[name="theme-color"]').forEach(m=>{ m.content = t==='dark'?'#161618':t==='light'?'#F9F9F9':(m.media?'#161618':'#F9F9F9'); }); }
 applyTheme();
@@ -747,7 +751,8 @@ function addSpace(name){ const t=new Date().toISOString(); const sp={id:uid(), n
 /* Decision 28a: a space goes with everything in it: its projects (archived too), its tasks (completed long ago too) and their voice notes.
    spaceLoad lists them; deleteSpace takes them out in one save and returns what puts them back (null for the only space) */
 function spaceLoad(id){ const ps=DB.projects.filter(p=>p.spaceId===id), pids=new Set(ps.map(p=>p.id)); const ts=DB.tasks.filter(x=>x.spaceId===id||(x.projectId&&pids.has(x.projectId))), tids=new Set(ts.map(x=>x.id));
-  return {ps, ts, vs:DB.voiceNotes.filter(v=>tids.has(v.taskId)), as:DB.attachments.filter(a=>tids.has(a.taskId)), ss:DB.subtasks.filter(s=>tids.has(s.taskId)), ns:DB.projectNotes.filter(n=>pids.has(n.projectId))}; } // ns: decision 47, the notes of its projects
+  const ns=DB.projectNotes.filter(n=>pids.has(n.projectId)), nids=new Set(ns.map(n=>n.id)); // the handwritten pages of its notes go too (js/ink.js)
+  return {ps, ts, vs:DB.voiceNotes.filter(v=>tids.has(v.taskId)), as:DB.attachments.filter(a=>tids.has(a.taskId)||nids.has(a.taskId)), ss:DB.subtasks.filter(s=>tids.has(s.taskId)), ns}; } // ns: decision 47, the notes of its projects
 function deleteSpace(id){ const i=DB.spaces.findIndex(sp=>sp.id===id); if(DB.spaces.length<2||i<0) return null;
   const sp=DB.spaces[i], L=spaceLoad(id), was=DB.settings.activeSpace===id, P=new Set(L.ps), T=new Set(L.ts), V=new Set(L.vs), AT=new Set(L.as), SS=new Set(L.ss);
   DB.spaces.splice(i,1); DB.projects=DB.projects.filter(p=>!P.has(p)); DB.tasks=DB.tasks.filter(x=>!T.has(x)); DB.voiceNotes=DB.voiceNotes.filter(v=>!V.has(v)); DB.attachments=DB.attachments.filter(a=>!AT.has(a)); DB.subtasks=DB.subtasks.filter(s=>!SS.has(s)); cutNotes(new Set(L.ps.map(p=>p.id)));

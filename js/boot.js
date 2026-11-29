@@ -14,6 +14,7 @@ backupChain=refreshBackups().then(()=>{ if(onSettings()) render(); return dailyB
 (function(){ // Entry from the iOS Shortcut: ?add=texto opens the new-task sheet with the text
   try{ const q=new URLSearchParams(location.search), op=q.get('open'); if(op==='received'||op==='feedback'){ history.replaceState(null,'',location.pathname); setTimeout(()=>teamOpenFrom(op),300); return; } }catch(e){} // decision 63b: a notification of the team tapped with the app closed
   try{ const q=new URLSearchParams(location.search), tk=q.get('task'), snz=q.get('snooze'), fw=q.get('follow')==='1'; if(tk){ history.replaceState(null,'',location.pathname); setTimeout(()=>openTaskFromPush(tk,'inicio',snz,fw),300); return; } }catch(e){} // block 9: a notification tapped with the app closed (sw.js); decision 55: snooze, its action 10 min or 1 h
+  try{ const q=new URLSearchParams(location.search), sh=q.get('shared'); if(sh!==null){ history.replaceState(null,'',location.pathname); setTimeout(()=>shareInbound(sh),300); return; } }catch(e){} // Enric, 29 November: shared from another app on Android (js/ink.js)
   try{ const q=new URLSearchParams(location.search); const add=q.get('add'); if(add!==null){ history.replaceState(null,'',location.pathname); log('info','Entrada por URL', add.slice(0,80)); setTimeout(()=>addSheet(null, add.trim()),250); return; } }catch(e){}
   if(!DB.settings.tipsSeen) setTimeout(tipsSheet, 400);
 })();

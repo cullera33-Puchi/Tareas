@@ -1966,3 +1966,41 @@ body:not(.desktop) .row-meta .micons .ish svg{width:13px;height:13px;display:blo
 .nudgesheet .nb{margin:0 4px 8px;font-size:15px;color:var(--ink2);font-style:italic;}
 .nudgesheet .ntask{width:100%;background:var(--card);border-radius:10px;margin-top:6px;}
 .fb-log pre{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;} /* v0.40.1: the log can be selected too */
+
+/* Enric, 29 November: «Pantalla de tinta electrónica» (Boox Note Air4 C). No movement (it leaves a trace), no translucency, stronger greys and lines */
+:root.eink{ --ink2:#3A3A3C; --ink3:#5A5A5E; --sep:#6E6E73; --fill:#E0E0E0; --fill2:#BDBDBD; --press:#D0D0D0;
+  --bar:#FFFFFF; --mat:#FFFFFF; --ghbg:#FFFFFF; --pmmat:#FFFFFF; --pmsep:#6E6E73; --dim:rgba(0,0,0,.18);
+  --dside:#F2F2F2; --dgroup:#F2F2F2; --dline:rgba(0,0,0,.35); --mmat:#FFFFFF; --msep:rgba(0,0,0,.35); --dgh:#FFFFFF; --mshadow:0 0 0 1px #000; }
+.eink *, .eink *::before, .eink *::after{ transition:none!important; animation:none!important; -webkit-backdrop-filter:none!important; backdrop-filter:none!important; scroll-behavior:auto!important; }
+.eink .app.sheet-open{ transform:none!important; }
+.eink .sheet, .eink #pmenu .pm, .eink .toast{ box-shadow:0 0 0 1.5px #000!important; }
+/* Enric, 29 November: «Nota a mano», a full-screen sheet of paper written with the pen (js/ink.js) */
+.ink{ position:fixed; inset:0; z-index:400; background:#FFFFFF; display:flex; flex-direction:column; color:#000; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px); }
+.ink-bar{ display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 10px; border-bottom:1px solid #8E8E93; background:#FFFFFF; flex:none; }
+.ink-tools{ display:flex; align-items:center; gap:6px; }
+.ink-b{ min-height:44px; padding:0 12px; white-space:nowrap; border:0; background:none; font:inherit; font-size:1rem; color:var(--blue); border-radius:10px; }
+.ink-b.strong{ font-weight:600; }
+.ink-b.red{ color:var(--red); }
+.ink-c{ width:44px; height:44px; border:0; background:none; border-radius:22px; position:relative; }
+.ink-c::after{ content:''; position:absolute; inset:11px; border-radius:50%; background:var(--c); }
+.ink-c.on{ box-shadow:inset 0 0 0 2px #000; }
+.ink-bar2{ display:flex; align-items:center; gap:2px; padding:0 6px; border-bottom:1px solid #8E8E93; background:#FFFFFF; flex:none; overflow-x:auto; }
+.ink-bar2 .grow{ flex:1; }
+.ink-cols{ display:flex; align-items:center; }
+.ink-t{ width:44px; height:44px; border:0; background:none; border-radius:10px; color:#3A3A3C; display:flex; align-items:center; justify-content:center; }
+.ink-t svg{ width:24px; height:24px; }
+.ink-t.on{ background:#000; color:#FFF; }
+.ink-pad{ position:relative; flex:1; min-height:0; overflow:hidden; touch-action:none; background:#E5E5EA; }
+.ink-pad canvas{ box-shadow:0 0 0 1px #AEAEB2; }
+.ink-pad canvas{ position:absolute; left:0; top:0; touch-action:none; cursor:crosshair; }
+.ink-hint{ position:absolute; left:0; right:0; top:40%; text-align:center; color:#8E8E93; font-size:1.1rem; pointer-events:none; }
+.shlist{ max-height:320px; overflow:auto; }
+/* The pages in the Adjuntos of a task and in a project note: the whole sheet, not cropped, with a pen mark */
+.att-ph.inkp{ aspect-ratio:1000/1414; background:#FFFFFF; box-shadow:inset 0 0 0 .5px var(--sep); }
+.att-ph.inkp img{ object-fit:contain; }
+.att-ink{ position:absolute; right:4px; bottom:4px; width:22px; height:22px; border-radius:11px; background:rgba(0,0,0,.55); color:#FFF; display:flex; align-items:center; justify-content:center; pointer-events:none; }
+.att-ink svg{ width:13px; height:13px; }
+.nink{ margin-top:8px; }
+.nink .cell.link svg{ width:18px; height:18px; flex:none; }
+.app.desktop .nink .group-title{ margin-top:12px; }
+@media (max-width:640px){ .ink-bar{ flex-wrap:wrap; row-gap:0; } .ink-tools{ order:3; width:100%; justify-content:center; } }

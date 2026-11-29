@@ -1,5 +1,17 @@
 # Registro de cambios
 
+## v0.41.0. Lápiz y tinta electrónica (29 de noviembre de 2026)
+
+Pedido por Enric para su Boox Note Air4 C (Android, tinta electrónica en color), con las cuatro opciones propuestas.
+
+- Nota a mano: «Nota a mano» en los adjuntos de una tarea y «Nueva nota a mano» en las notas de un proyecto (con «Añadir página a mano» en cada nota), en iPhone y escritorio. Hoja de proporciones A4 (1000 por 1414 unidades, igual en cualquier pantalla) a pantalla completa. Herramientas: Bolígrafo, Pluma, Rotulador, Lápiz y Subrayador (por debajo de la tinta), siete colores de tinta y cuatro de subrayador, y Goma, que quita trazos enteros a lo largo de la línea (también con el extremo de borrar del lápiz). El grosor sigue la presión. Deshacer, Borrar, Página nueva y Eliminar; Cancelar y Eliminar piden confirmación en la propia barra. En cuanto el lápiz toca la hoja, los dedos dejan de pintar; sin lápiz escribe el dedo o el ratón. Se recuerdan en el dispositivo la última herramienta de escribir y sus colores (`settings.ink`).
+- Páginas editables en todos los dispositivos: cada página es un SVG con sus trazos dentro (`<metadata id="tareas-ink">`), adjunto de tipo foto con mime `image/svg+xml`, cifrado y sincronizado como cualquier foto. Tocar la página la abre para seguir escribiendo; guardar crea un adjunto nuevo con la misma fecha de creación y quita el anterior. En una nota de proyecto, el `task_id` del adjunto es el id de la nota. Borrar la nota (o su proyecto o espacio) se lleva sus páginas, con Deshacer. Miniatura dibujada a partir de los trazos. Sin cambios en Supabase: la regla del bucket ya admite `image/*` y `attachments.task_id` no exige una tarea.
+- «Acta con Claude» en la tarea y en la nota: convierte las páginas en PNG, copia la petición (reunión, proyecto, fecha, notas escritas, estructura del acta y bloque final «Tareas» con una acción por línea, «Acción (Responsable) día») y abre la hoja de compartir con las imágenes; si el dispositivo no comparte archivos, las descarga. Al pegar varias líneas (Nueva tarea, «Crear tareas» de una nota, convertir notas), un nombre entre paréntesis que empieza por mayúscula pasa a Responsable y se crea el contacto (`lineWho` en `js/sheets.js`); «(urgente)» o «(SII)» se quedan en el título.
+- Recibir desde otras apps (solo Android): `share_target` en `manifest.webmanifest`. El service worker guarda lo recibido en IndexedDB (`tareas-share`) y abre la app con `?shared=<id>`; la hoja «Nota recibida» crea una tarea con las imágenes (la primera línea del texto como título y el resto en las notas) o las añade a una tarea abierta, con buscador. Un PDF se rechaza con el aviso de compartirlo como imagen. Código en `js/ink.js` (`shareInbound`) y `sw.js`.
+- Pantalla de tinta electrónica: Ajustes, Aspecto, interruptor del dispositivo (`settings.eink`, se conserva al cambiar de cuenta). Fuerza el tema claro, quita animaciones, transiciones y desenfoques (`RM` cuenta como «Reducir movimiento»), oscurece grises y separadores y quita transparencias.
+- Escritura a mano con el teclado de Google: no necesita cambios en la app.
+- Prueba nueva `rm-INK` (tinta electrónica; lápiz y palma; herramientas, colores y Goma; página abierta de nuevo; nota a mano en un proyecto; Acta con Claude; líneas con responsable; borrar la nota con sus páginas; y lo compartido a través del service worker real).
+
 ## v0.40.4. Cerrar el día un viernes y sin celda de Planificar (27 de noviembre de 2026)
 
 Pedido por Enric el 27 de noviembre.

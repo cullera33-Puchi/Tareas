@@ -289,7 +289,11 @@ function addSheet(projectId){
 // After a long press that closed what was under the finger, the click the browser may still send is dropped
 function swallowClick(){ const f=e=>{ e.stopPropagation(); e.preventDefault(); off(); }; const off=()=>{ document.removeEventListener('click', f, true); clearTimeout(t); }; document.addEventListener('click', f, true); const t=setTimeout(off, 1000); }
 // R6: several tasks at once (a pasted list, the items of a note). Each line is read as a quick-add title over the shared values.
-function addMany(lines, base, extra){ const ids=[]; batch(()=>{ lines.forEach(l=>{ const r=quickTask(l, base); if(!r.title) return; ids.push(addTask(Object.assign({title:r.title, date:r.date, projectId:r.projectId, priority:r.priority, reminder:r.reminder}, r.estimate?{estimate:r.estimate}:{}, extra||{})).id); }); }); haptic(8); return ids; }
+// A name in brackets in a line of a list («Enviar la propuesta (Jorge) viernes», the actions of an Acta con Claude, js/ink.js) is its Responsable
+const LINE_WHO = /\s*\(([A-ZÁÉÍÓÚÑ][a-záéíóúñü]+(?:[ .'-]+[A-Za-zÁÉÍÓÚÑáéíóúñü]+){0,3})\)/; // capitalised: «(urgente)» or «(SII)» stay in the title
+function lineWho(l){ const m=String(l||'').match(LINE_WHO); if(!m||m[1].trim().split(/\s+/).length>4) return {line:l, who:null}; return {line:(l.slice(0,m.index)+' '+l.slice(m.index+m[0].length)).replace(/\s+/g,' ').trim(), who:personName(m[1])}; }
+function addMany(lines, base, extra){ const ids=[]; batch(()=>{ lines.forEach(l0=>{ const w=lineWho(l0), r=quickTask(w.line, base); if(!r.title) return; if(w.who) ensureContact(w.who);
+  ids.push(addTask(Object.assign({title:r.title, date:r.date, projectId:r.projectId, priority:r.priority, reminder:r.reminder}, r.estimate?{estimate:r.estimate}:{}, w.who?{responsible:w.who}:{}, extra||{})).id); }); }); haptic(8); return ids; }
 function removeTasks(ids){ const set=new Set(ids); DB.tasks=DB.tasks.filter(x=>!set.has(x.id)); DB.voiceNotes=DB.voiceNotes.filter(v=>!set.has(v.taskId)); cutAttachments(set); cutSteps(set); save(); }
 /* New or edited project */
 function projectSheet(id){
@@ -571,7 +575,7 @@ function clearDemo(){
     // Your own tasks filed in a test project stay, with no project; notes of removed tasks go with them
     const pids=new Set(DB.projects.map(p=>p.id)), tids=new Set(DB.tasks.map(x=>x.id)), now=new Date().toISOString(); let moved=0;
     DB.tasks.forEach(x=>{ if(x.projectId&&!pids.has(x.projectId)){ x.projectId=null; x.modified=now; moved++; } });
-    const vn=DB.voiceNotes.length; DB.voiceNotes=DB.voiceNotes.filter(v=>tids.has(v.taskId)); DB.attachments=DB.attachments.filter(a=>tids.has(a.taskId)); DB.subtasks=DB.subtasks.filter(o=>tids.has(o.taskId)); DB.projectNotes=DB.projectNotes.filter(n=>pids.has(n.projectId)); // decision 47: notes of a test project go with it
+    const vn=DB.voiceNotes.length; DB.voiceNotes=DB.voiceNotes.filter(v=>tids.has(v.taskId)); DB.subtasks=DB.subtasks.filter(o=>tids.has(o.taskId)); DB.projectNotes=DB.projectNotes.filter(n=>pids.has(n.projectId)); const nids=new Set(DB.projectNotes.map(n=>n.id)); DB.attachments=DB.attachments.filter(a=>tids.has(a.taskId)||nids.has(a.taskId)); // decision 47: notes of a test project go with it
     save(); render(); haptic(10);
     log('info','Datos de prueba eliminados', {tasks:n, unfiled:moved, voiceNotes:vn-DB.voiceNotes.length}); toast('Datos de prueba eliminados');
   });

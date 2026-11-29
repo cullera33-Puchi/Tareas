@@ -76,7 +76,7 @@ function onClick(e){
     if(aa.dataset.aact==='play'){ apToggle(id); return; }
     if(aa.dataset.aact==='seek'){ if(AP.id!==id){ apToggle(id); return; } const r=aa.getBoundingClientRect(); apSeek(id, (e.clientX-r.left)/r.width); return; } }
   const auEl=e.target.closest('.vn[data-au]'); if(auEl){ if(auEl.dataset.open){ closeVn(auEl); return; } if(UI.wide) audioMenu(auEl.dataset.au, e); return; }
-  const ph=e.target.closest('.att-ph[data-att]'); if(ph){ const a=att(ph.dataset.att); if(a){ if(UI.wide&&(e.metaKey||e.ctrlKey)) photoMenu(a.id, e); else openViewer(a.taskId, a.id); } return; }
+  const ph=e.target.closest('.att-ph[data-att]'); if(ph){ const a=att(ph.dataset.att); if(a){ if(UI.wide&&(e.metaKey||e.ctrlKey)) photoMenu(a.id, e); else if(isInk(a)) inkOpen(a.taskId, a.id); else openViewer(a.taskId, a.id); } return; }
   if(UI.select){ const row=e.target.closest('.row'); if(row && !row.closest('.first')){ toggleSelected(row); return; } }
   if(UI.wide){ const row=e.target.closest('.main .mbody .row[data-id]'); if(row && deskRowClick(e, row)) return; } // R16: Comando, Mayúsculas or the selection mode
   const act=e.target.closest('[data-act]'); if(!act) { const row=e.target.closest('.row');
@@ -144,12 +144,15 @@ function onClick(e){
     case 'toggleWaiting': UI.waitOpen=!UI.waitOpen; render(); break;
     case 'pickRepeat': if(detailId) repeatMenu(detailId, UI.wide?act:act.querySelector('.val')||act); break; // decision 38
     case 'focus': if(detailId) toggleFocus(detailId); break; // decision 39: the star of the detail and of the inspector
+    case 'attInk': if(detailId) inkSheet(detailId, null, []); break; // Enric, 29 November: written with the pen (js/ink.js)
+    case 'inkClaude': if(detailId) inkClaude(detailId); break; // the minutes of a meeting from its handwritten pages (js/ink.js)
     case 'attPhoto': if(detailId) pickPhotos(detailId); break; // decision 29: inside the tap, so iOS offers the camera or the library
     case 'attAudio': if(detailId) recordSheet(detailId); break;
     case 'export': exportJSON(); break;
     case 'backupNow': dailyBackup(true); toast('Creando copia'); break;
     case 'backupsClear': deleteAllBackups(); break;
     case 'shakeToggle': toggleShake(); break;
+    case 'einkToggle': DB.settings.eink=!einkOn(); save(); applyTheme(); log('info', einkOn()?'Pantalla de tinta electrónica':'Pantalla normal'); render(); break;
     case 'import': importSheet(); break;
     case 'exportFile': exportFile(); break;
     case 'importFile': pickImportFile(); break;

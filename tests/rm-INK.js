@@ -8,7 +8,8 @@ const r={}, fails=[], errors=[]; const check=(name, ok, info)=>{ r[name]=ok?true
 const shot=(page, name)=>page.screenshot({path:path.join(OUT, name+'.png')});
 const NOW = new Date(2026, 10, 30, 10, 0, 0); // Monday 30 November 2026, 10:00
 const T0 = '2026-11-01T08:00:00.000Z';
-const SEED = () => ({ spaces:[{id:'trabajo',name:'Trabajo',order:0,created:T0},{id:'personal',name:'Personal',order:1,created:T0}], projects:[],
+const SEED = () => ({ spaces:[{id:'trabajo',name:'Trabajo',order:0,created:T0},{id:'personal',name:'Personal',order:1,created:T0}],
+  projects:[{id:'p1', spaceId:'trabajo', name:'Comité FLC', color:'#007AFF', order:0, archived:false, created:T0, modified:T0}],
   tasks:[{id:'t1', title:'Preparar comité', spaceId:'trabajo', projectId:null, date:'2026-11-30', reminder:null, priority:'none', status:'pending', notes:'', carried:false, created:T0, modified:T0, completed:null}],
   voiceNotes:[], attachments:[], subtasks:[], projectNotes:[], contacts:[], settings:{tipsSeen:true} });
 const toastText = page => ev(page, ()=>document.querySelector('#toast.on #toastText')?.textContent||'');
@@ -17,7 +18,7 @@ const stroke = (page, type, pts, id) => ev(page, ([type, pts, id])=>{ const cv=d
   const fire=(t, p)=>cv.dispatchEvent(new PointerEvent(t, {bubbles:true, cancelable:true, pointerId:id, pointerType:type, isPrimary:true, button:0, buttons:t==='pointerup'?0:1, pressure:type==='pen'?0.7:0.5, clientX:b.left+p[0], clientY:b.top+p[1]}));
   fire('pointerdown', pts[0]); pts.slice(1).forEach(p=>fire('pointermove', p)); fire('pointerup', pts[pts.length-1]); }, [type, pts, id]);
 const inkAt = (page, x, y) => ev(page, ([x, y])=>{ const cv=document.querySelector('#ink canvas'), d=Math.min(window.devicePixelRatio||1,3), g=cv.getContext('2d');
-  const px=g.getImageData(Math.round(x*d)-3, Math.round(y*d)-3, 7, 7).data; let a=0; for(let i=3;i<px.length;i+=4) a=Math.max(a, px[i]); return a; }, [x, y]);
+  const px=g.getImageData(Math.round(x*d)-3, Math.round(y*d)-3, 7, 7).data; let a=0; for(let i=0;i<px.length;i+=4) a=Math.max(a, 255-Math.min(px[i], px[i+1], px[i+2])); return a; }, [x, y]);
 
 (async()=>{
   const srv = await H.server(PORT); const browser = await H.chromium.launch();
@@ -53,6 +54,56 @@ const inkAt = (page, x, y) => ev(page, ([x, y])=>{ const cv=document.querySelect
     x = await ev(page, ()=>({open:INK.on, label:document.querySelector('#ink [data-ink=cancel]').textContent}));
     await ev(page, ()=>document.querySelector('#ink [data-ink=cancel]').click());
     check('ink_cancel_asks', x.open && x.label==='¿Descartar?' && await ev(page, ()=>!INK.on&&!document.querySelector('#ink')&&DB.attachments.length===1), x);
+    /* 2b. Tools and colours, the page opened again to go on writing, the Goma */
+    const pageOf = id => ev(page, async id=>{ const a=DB.attachments.find(o=>o.taskId===id&&isInk(o)); if(!a) return null; const f=await attFile(a); const s=f&&inkParse(await f.text()); return {id:a.id, created:a.created, s:s&&s.map(o=>o.t+' '+o.c), n:DB.attachments.filter(o=>o.taskId===id).length}; }, id);
+    const p0 = await pageOf('t1');
+    x = await ev(page, ()=>{ const b=document.querySelector('.pushed-screen .att-ph.inkp'); return !!b && !!document.querySelector('.pushed-screen [data-act=inkClaude]'); });
+    check('ink_tile', x && p0 && p0.s && p0.s[0]==='pen #000000', p0);
+    await ev(page, ()=>document.querySelector('.pushed-screen .att-ph.inkp').click()); await until(page, ()=>INK.on&&!!document.querySelector('#ink [data-ink=del]'), null, 8000); await settle(page);
+    x = {old:await inkAt(page, 120, 90)};
+    await ev(page, ()=>{ document.querySelector('#ink [data-ink-t=fountain]').click(); document.querySelector('#ink [data-ink-c="#D81F26"]').click(); });
+    await stroke(page, 'pen', [[60,200],[120,210],[180,230]], 8);
+    await ev(page, ()=>{ document.querySelector('#ink [data-ink-t=hl]').click(); document.querySelector('#ink [data-ink-c="#6EC6FF"]').click(); });
+    await stroke(page, 'pen', [[40,400],[200,400]], 9);
+    await ev(page, ()=>document.querySelector('#ink [data-ink-t=eraser]').click());
+    await stroke(page, 'pen', [[120,400],[121,401]], 10); // the Goma takes the highlighter line away
+    x.hl = await inkAt(page, 60, 400); x.red = await inkAt(page, 120, 210);
+    x.pref = await ev(page, ()=>DB.settings.ink);
+    await shot(page, 'm2b-herramientas');
+    await ev(page, ()=>document.querySelector('#ink [data-ink=save]').click());
+    await until(page, ()=>!INK.on, null, 8000); await settle(page);
+    const p1 = await pageOf('t1');
+    check('ink_reopen', x.old>200 && x.red>100 && x.hl===0 && p1 && p1.id!==p0.id && p1.created===p0.created && p1.n===1 && JSON.stringify(p1.s)===JSON.stringify(['pen #000000','fountain #D81F26']) && x.pref.t==='hl' && x.pref.c==='#D81F26' && x.pref.h==='#6EC6FF', {x, p0, p1});
+    /* 2c. A handwritten note in a project, and the Acta con Claude */
+    await ev(page, ()=>{ while(UI.stack.length) pop(); }); await settle(page);
+    await ev(page, ()=>{ window.__sh=null; navigator.canShare=()=>true; navigator.share=async o=>{ window.__sh={n:o.files.length, type:o.files[0]&&o.files[0].type, text:o.text}; };
+      try{ Object.defineProperty(navigator, 'clipboard', {value:{writeText:async t=>{ window.__clip=t; }}, configurable:true}); }catch(e){} });
+    const nn0 = await ev(page, ()=>DB.projectNotes.length);
+    await ev(page, ()=>newInkNote('p1')); await until(page, ()=>INK.on, null, 8000); await settle(page);
+    await ev(page, ()=>document.querySelector('#ink [data-ink=cancel]').click()); await settle(page); // nothing written: the note made for it goes
+    x = await ev(page, ()=>({n:DB.projectNotes.length, on:INK.on}));
+    check('note_fresh_dropped', x.n===nn0 && !x.on, x);
+    await ev(page, ()=>newInkNote('p1')); await until(page, ()=>INK.on, null, 8000); await settle(page);
+    await ev(page, ()=>document.querySelector('#ink [data-ink-t=pen]').click());
+    await stroke(page, 'pen', [[50,80],[150,90],[250,120]], 11);
+    await ev(page, ()=>document.querySelector('#ink [data-ink=save]').click()); await until(page, ()=>!INK.on, null, 8000); await settle(page);
+    const nid = await ev(page, ()=>{ const n=DB.projectNotes.find(o=>/^Nota a mano/.test(o.title)); return n&&n.id; });
+    x = await ev(page, id=>({tile:!!document.querySelector('.screen .nink[data-note="'+id+'"] .att-ph.inkp'), pages:DB.attachments.filter(a=>a.taskId===id).length, prev:notePreview(noteRec(id)).prev}), nid);
+    await shot(page, 'm2c-nota-proyecto');
+    check('note_ink', !!nid && x.tile && x.pages===1 && x.prev==='Nota a mano', x);
+    await ev(page, id=>document.querySelector('.screen [data-note="'+id+'"] [data-act=inkClaude]').click(), nid);
+    await until(page, ()=>!!window.__sh, null, 8000);
+    x = await ev(page, ()=>window.__sh);
+    check('acta_share', x && x.n===1 && x.type==='image/png' && /Proyecto: Comité FLC/.test(x.text) && /«Tareas»/.test(x.text) && /Acción \(Responsable\) día/.test(x.text), x);
+    // The actions pasted back: the name in brackets is the Responsable
+    x = await ev(page, ()=>{ const ids=addMany(['Enviar la propuesta revisada (Jorge) viernes', 'Revisar el SII (urgente)'], {date:null, projectId:'p1', priority:'none'}); return ids.map(id=>{ const t=task(id); return {title:t.title, who:t.responsible||null, date:!!t.date}; }); });
+    check('acta_lines', x[0].title==='Enviar la propuesta revisada' && x[0].who==='Jorge' && x[0].date && x[1].title==='Revisar el SII (urgente)' && !x[1].who, x);
+    // Deleting the note takes its pages; Deshacer brings them back
+    await ev(page, id=>deleteNote(id), nid); await settle(page);
+    x = {gone:await ev(page, id=>!noteRec(id)&&!DB.attachments.some(a=>a.taskId===id), nid)};
+    await ev(page, ()=>document.querySelector('#toastBtn').click()); await settle(page);
+    x.back = await ev(page, id=>!!noteRec(id)&&DB.attachments.filter(a=>a.taskId===id).length===1, nid);
+    check('note_delete_pages', x.gone && x.back, x);
     /* 3. Shared from another app, through the service worker */
     await ev(page, ()=>navigator.serviceWorker.ready.then(()=>true));
     await page.reload(); await until(page, ()=>!!navigator.serviceWorker.controller&&typeof DB!=='undefined'); await settle(page);

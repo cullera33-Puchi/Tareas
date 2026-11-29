@@ -1978,14 +1978,29 @@ body:not(.desktop) .row-meta .micons .ish svg{width:13px;height:13px;display:blo
 .ink{ position:fixed; inset:0; z-index:400; background:#FFFFFF; display:flex; flex-direction:column; color:#000; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px); }
 .ink-bar{ display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 10px; border-bottom:1px solid #8E8E93; background:#FFFFFF; flex:none; }
 .ink-tools{ display:flex; align-items:center; gap:6px; }
-.ink-b{ min-height:44px; padding:0 12px; border:0; background:none; font:inherit; font-size:1rem; color:var(--blue); border-radius:10px; }
+.ink-b{ min-height:44px; padding:0 12px; white-space:nowrap; border:0; background:none; font:inherit; font-size:1rem; color:var(--blue); border-radius:10px; }
 .ink-b.strong{ font-weight:600; }
 .ink-b.red{ color:var(--red); }
 .ink-c{ width:44px; height:44px; border:0; background:none; border-radius:22px; position:relative; }
 .ink-c::after{ content:''; position:absolute; inset:11px; border-radius:50%; background:var(--c); }
 .ink-c.on{ box-shadow:inset 0 0 0 2px #000; }
-.ink-pad{ position:relative; flex:1; min-height:0; overflow:hidden; touch-action:none; background:#FFFFFF; }
+.ink-bar2{ display:flex; align-items:center; gap:2px; padding:0 6px; border-bottom:1px solid #8E8E93; background:#FFFFFF; flex:none; overflow-x:auto; }
+.ink-bar2 .grow{ flex:1; }
+.ink-cols{ display:flex; align-items:center; }
+.ink-t{ width:44px; height:44px; border:0; background:none; border-radius:10px; color:#3A3A3C; display:flex; align-items:center; justify-content:center; }
+.ink-t svg{ width:24px; height:24px; }
+.ink-t.on{ background:#000; color:#FFF; }
+.ink-pad{ position:relative; flex:1; min-height:0; overflow:hidden; touch-action:none; background:#E5E5EA; }
+.ink-pad canvas{ box-shadow:0 0 0 1px #AEAEB2; }
 .ink-pad canvas{ position:absolute; left:0; top:0; touch-action:none; cursor:crosshair; }
 .ink-hint{ position:absolute; left:0; right:0; top:40%; text-align:center; color:#8E8E93; font-size:1.1rem; pointer-events:none; }
 .shlist{ max-height:320px; overflow:auto; }
+/* The pages in the Adjuntos of a task and in a project note: the whole sheet, not cropped, with a pen mark */
+.att-ph.inkp{ aspect-ratio:1000/1414; background:#FFFFFF; box-shadow:inset 0 0 0 .5px var(--sep); }
+.att-ph.inkp img{ object-fit:contain; }
+.att-ink{ position:absolute; right:4px; bottom:4px; width:22px; height:22px; border-radius:11px; background:rgba(0,0,0,.55); color:#FFF; display:flex; align-items:center; justify-content:center; pointer-events:none; }
+.att-ink svg{ width:13px; height:13px; }
+.nink{ margin-top:8px; }
+.nink .cell.link svg{ width:18px; height:18px; flex:none; }
+.app.desktop .nink .group-title{ margin-top:12px; }
 @media (max-width:640px){ .ink-bar{ flex-wrap:wrap; row-gap:0; } .ink-tools{ order:3; width:100%; justify-content:center; } }

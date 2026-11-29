@@ -1,66 +1,174 @@
 /* ---------- Handwriting (Enric, 29 November: Boox Note Air4 C) ----------
-   1. «Nota a mano» in the Adjuntos of a task: a full-screen sheet of paper written with the pen. Once a pen has touched it, fingers no longer
-      draw (the palm resting on the screen leaves no marks); with no pen (an iPhone, a mouse) the finger or the mouse writes. Pressure gives
-      the width. Black, blue or red, Deshacer of the last stroke, Borrar todo. Guardar keeps the page as a photo of the task (processPhoto,
-      the same encrypted attachment as any photo): no new kind of data.
-   2. What another app shares with Tareas (Boox Notes, the gallery): Android only, through the share target of the manifest. sw.js keeps
+   1. «Nota a mano»: pages written with the pen, in the Adjuntos of a task and in the notes of a project. A page is a sheet of A4 proportions
+      (1000 by 1414 units, the same on every screen). Bolígrafo, Pluma, Rotulador, Lápiz and Subrayador, with their colours, and the Goma,
+      which takes whole strokes away (also the eraser end of a pen). Once a pen has touched the page, fingers no longer draw (the palm resting
+      on the screen leaves no marks); with no pen (an iPhone, a mouse) the finger or the mouse writes. Pressure gives the width.
+      A page is kept as an SVG file: an image every device shows, and its strokes inside (metadata «tareas-ink»), so it opens again to go
+      on writing on any device. It is an attachment of kind photo with mime image/svg+xml, encrypted and synced as any other; on a project
+      note, its task_id is the note's id. Saving again makes a new attachment with the same creation time and deletes the previous one.
+   2. «Acta con Claude»: the pages and photos of a task or note, as images, with a request for the minutes and the actions, one per line,
+      to paste back into Tareas.
+   3. What another app shares with Tareas (Boox Notes, the gallery): Android only, through the share target of the manifest. sw.js keeps
       the files in IndexedDB (tareas-share) and opens the app with ?shared=<id>; the app offers a new task with the images (and the text
       in its notes) or adding them to a task already there. Only images: a PDF is asked again as an image. */
-const INKI = { pen:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 4.5l4 4L8 20H4v-4L15.5 4.5z"/><path d="M13.5 6.5l4 4"/></svg>' };
-const INK_COLORS = [['#000000','Negro'],['#1F4FD8','Azul'],['#D81F26','Rojo']];
+const INKI = { pen:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 4.5l4 4L8 20H4v-4L15.5 4.5z"/><path d="M13.5 6.5l4 4"/></svg>',
+  ballpoint:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3l4 4L9 19l-5 1 1-5L17 3z"/></svg>',
+  fountain:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21v-5"/><path d="M8 11l4-8 4 8-4 5-4-5z"/><circle cx="12" cy="10" r="1"/></svg>',
+  marker:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4l5 5-8 8H7v-5l8-8z"/><path d="M7 17l-3 3"/></svg>',
+  pencil:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3l5 5L9 20H4v-5L16 3z"/><path d="M4 15l5 5" stroke-dasharray="2 2"/></svg>',
+  hl:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14l8-8 3 3-8 8-4 1 1-4z"/><path d="M3 21h9" stroke-width="3"/></svg>',
+  eraser:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 21h12"/><path d="M4 16l9-9 6 6-6 6H8l-4-3z"/></svg>',
+  claude:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/></svg>' };
+const INK_W=1000, INK_H=1414, INK_MIME='image/svg+xml';
+// The tools: base width in page units, how much pressure changes it, opacity and whether it marks under the ink (the highlighter)
+const INK_TOOLS = { pen:{l:'Bolígrafo', i:'ballpoint', w:2.2, pr:0.9}, fountain:{l:'Pluma', i:'fountain', w:3.2, pr:1.4}, marker:{l:'Rotulador', i:'marker', w:7, pr:0},
+  pencil:{l:'Lápiz', i:'pencil', w:1.7, pr:0.6, a:0.72}, hl:{l:'Subrayador', i:'hl', w:22, pr:0, a:0.38, under:true}, eraser:{l:'Goma', i:'eraser'} };
+const INK_INK = [['#000000','Negro'],['#5A5A5E','Gris'],['#1F4FD8','Azul'],['#D81F26','Rojo'],['#1E8E3E','Verde'],['#E8710A','Naranja'],['#7B2CBF','Morado']];
+const INK_HL = [['#FFE600','Amarillo'],['#7CFC5A','Verde'],['#FF7EB6','Rosa'],['#6EC6FF','Celeste']];
 const INK = { on:false };
+const isInk = a => !!a && a.kind==='photo' && baseMime(a.mime)===INK_MIME;
+const inkHost = id => task(id) || noteRec(id) || null; // a task, or a project note
+const inkTitle = () => 'Nota a mano, '+new Date().toLocaleDateString('es-ES', {day:'numeric', month:'long'});
 
-function inkSheet(taskId){ const x=task(taskId); if(!x||INK.on) return; if(!teamRoomOk()) return; flushEdits();
+/* ---------- Drawing a stroke (the editor, the exported page, the thumbnail): the same code everywhere ---------- */
+// A stroke: {t: tool, c: colour, p: [x, y, pressure, x, y, pressure, ...]} in page units; pressure -1 when the device gives none
+function inkWidth(s, pr){ const T=INK_TOOLS[s.t]||INK_TOOLS.pen; const q=pr<0?0.5:pr; return T.w*(T.pr?Math.max(0.25, 1+T.pr*(q-0.5)):1); }
+function inkDraw(g, s, k, ox, oy){ const T=INK_TOOLS[s.t]||INK_TOOLS.pen, p=s.p, n=p.length/3; if(!n) return;
+  g.save(); g.globalAlpha=T.a||1; g.globalCompositeOperation=T.under?'multiply':'source-over'; g.strokeStyle=g.fillStyle=s.c; g.lineCap=T.under?'butt':'round'; g.lineJoin='round';
+  const X=i=>ox+p[i*3]*k, Y=i=>oy+p[i*3+1]*k;
+  if(n===1){ g.beginPath(); g.arc(X(0), Y(0), inkWidth(s, p[2])*k/2, 0, Math.PI*2); g.fill(); g.restore(); return; }
+  if(!T.pr||T.a){ g.lineWidth=inkWidth(s, -1)*k; g.beginPath(); g.moveTo(X(0), Y(0)); for(let i=1;i<n;i++) g.lineTo(X(i), Y(i)); g.stroke(); } // even width (and translucent ones in one pass, so overlaps do not darken)
+  else for(let i=1;i<n;i++){ g.lineWidth=inkWidth(s, p[i*3+2])*k; g.beginPath(); g.moveTo(X(i-1), Y(i-1)); g.lineTo(X(i), Y(i)); g.stroke(); }
+  g.restore(); }
+function inkCanvas(strokes, scale){ const c=document.createElement('canvas'); c.width=Math.round(INK_W*scale); c.height=Math.round(INK_H*scale); const g=c.getContext('2d');
+  g.fillStyle='#FFFFFF'; g.fillRect(0,0,c.width,c.height); strokes.filter(s=>(INK_TOOLS[s.t]||{}).under).concat(strokes.filter(s=>!(INK_TOOLS[s.t]||{}).under)).forEach(s=>inkDraw(g, s, scale, 0, 0)); return c; }
+const canvasBlob = (c, type, q) => new Promise((res, rej)=>c.toBlob(b=>b?res(b):rej(new Error('sin imagen')), type, q));
+// The SVG kept in the attachment: what any device shows, and the strokes to go on writing
+function inkSVG(strokes){ const r=v=>Math.round(v*10)/10, w=s=>Math.round(inkWidth(s, -1)*10)/10, ord=strokes.filter(s=>(INK_TOOLS[s.t]||{}).under).concat(strokes.filter(s=>!(INK_TOOLS[s.t]||{}).under));
+  const path=s=>{ const T=INK_TOOLS[s.t]||INK_TOOLS.pen, p=s.p, n=p.length/3; if(!n) return ''; let d='M'+r(p[0])+' '+r(p[1]); for(let i=1;i<n;i++) d+='L'+r(p[i*3])+' '+r(p[i*3+1]); if(n===1) d+='l0.1 0';
+    return '<path d="'+d+'" fill="none" stroke="'+s.c+'" stroke-width="'+w(s)+'" stroke-linecap="'+(T.under?'butt':'round')+'" stroke-linejoin="round"'+(T.a?' stroke-opacity="'+T.a+'"':'')+(T.under?' style="mix-blend-mode:multiply"':'')+'/>'; };
+  const data=JSON.stringify({v:1, w:INK_W, h:INK_H, s:strokes.map(s=>({t:s.t, c:s.c, p:s.p.map((v,i)=>i%3===2?Math.round(v*100)/100:r(v))}))});
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+INK_W+' '+INK_H+'" width="'+INK_W+'" height="'+INK_H+'"><rect width="100%" height="100%" fill="#FFFFFF"/>'+ord.map(path).join('')+
+    '<metadata id="tareas-ink">'+data.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</metadata></svg>'; }
+function inkParse(text){ const m=String(text||'').match(/<metadata id="tareas-ink">([\s\S]*?)<\/metadata>/); if(!m) return null;
+  try{ const o=JSON.parse(m[1].replace(/&lt;/g,'<').replace(/&amp;/g,'&')); return Array.isArray(o.s)?o.s.filter(s=>s&&Array.isArray(s.p)&&s.p.length>=3&&INK_TOOLS[s.t]&&s.t!=='eraser'):null; }catch(e){ return null; } }
+
+/* ---------- The editor ---------- */
+// host: a task or a project note; attId: the page to go on writing (null: a new page). o.fresh: a project note just made for it (dropped if
+// nothing is kept). Opening an existing page needs its file: here, or downloaded
+async function inkOpen(hostId, attId, o){ o=o||{}; if(INK.on||!inkHost(hostId)) return; if(!teamRoomOk()) return; flushEdits();
+  let strokes=[]; if(attId){ const a=att(attId); if(!a) return; const f=await attFile(a); if(!f){ toast('La página no está en este dispositivo todavía'); return; }
+    strokes=inkParse(await f.text()); if(!strokes){ openViewer(a.taskId, a.id); return; } } // a page without its strokes (another app): shown, not edited
+  inkSheet(hostId, attId, strokes, o); }
+function inkSheet(hostId, attId, strokes0, o){ o=o||{}; if(INK.on||!inkHost(hostId)) return; if(!teamRoomOk()) return; flushEdits();
+  const pref=Object.assign({t:'pen', c:'#000000', h:'#FFE600'}, DB.settings.ink||{}); if(!INK_TOOLS[pref.t]) pref.t='pen';
   const el=document.createElement('div'); el.id='ink'; el.className='ink'; el.setAttribute('role','dialog'); el.setAttribute('aria-label','Nota a mano');
-  el.innerHTML='<div class="ink-bar"><button class="ink-b" data-ink="cancel">Cancelar</button><div class="ink-tools">'+
-    INK_COLORS.map((c,i)=>'<button class="ink-c'+(i?'':' on')+'" data-ink-c="'+c[0]+'" aria-label="'+c[1]+'" style="--c:'+c[0]+'"></button>').join('')+
-    '<button class="ink-b" data-ink="undo">Deshacer</button><button class="ink-b" data-ink="clear">Borrar</button></div><button class="ink-b strong" data-ink="save">Guardar</button></div>'+
+  const toolBtn=k=>'<button class="ink-t" data-ink-t="'+k+'" aria-label="'+INK_TOOLS[k].l+'" title="'+INK_TOOLS[k].l+'">'+INKI[INK_TOOLS[k].i]+'</button>';
+  el.innerHTML='<div class="ink-bar"><button class="ink-b" data-ink="cancel">Cancelar</button><div class="ink-tools">'+Object.keys(INK_TOOLS).map(toolBtn).join('')+'</div>'+
+    '<button class="ink-b strong" data-ink="save">Guardar</button></div>'+
+    '<div class="ink-bar2"><div class="ink-cols"></div><span class="grow"></span><button class="ink-b" data-ink="undo">Deshacer</button><button class="ink-b" data-ink="clear">Borrar</button>'+
+    '<button class="ink-b" data-ink="page">Página nueva</button>'+(attId?'<button class="ink-b red" data-ink="del">Eliminar</button>':'')+'</div>'+
     '<div class="ink-pad"><canvas aria-label="Escribe con el lápiz"></canvas><div class="ink-hint">Escribe con el lápiz</div></div>';
   document.body.appendChild(el); INK.on=true;
   const pad=el.querySelector('.ink-pad'), cv=el.querySelector('canvas'), hint=el.querySelector('.ink-hint');
-  const st={taskId, strokes:[], cur:null, color:INK_COLORS[0][0], pen:false, dpr:Math.min(window.devicePixelRatio||1, 3), w:0, h:0, cancelArmed:false, saving:false};
+  const st={strokes:(strokes0||[]).slice(), hist:[], cur:null, tool:pref.t, color:pref.c, hcolor:pref.h, pen:false, k:1, ox:0, oy:0, dpr:Math.min(window.devicePixelRatio||1, 3), armed:null, saving:false, dirty:false};
   let ctx=null; try{ ctx=cv.getContext('2d', {desynchronized:true}); }catch(e){} if(!ctx) ctx=cv.getContext('2d'); // desynchronized: less delay under the pen
-  const size=()=>{ const r=pad.getBoundingClientRect(); st.w=Math.max(1, Math.round(r.width)); st.h=Math.max(1, Math.round(r.height));
-    cv.width=Math.round(st.w*st.dpr); cv.height=Math.round(st.h*st.dpr); cv.style.width=st.w+'px'; cv.style.height=st.h+'px'; redraw(); };
-  const width=p=>Math.max(1, 2.4*(0.45+(p==null?0.5:p))); // pressure: 0.45 to 1.45 times the base width
-  const seg=(c, a, b, color)=>{ c.strokeStyle=color; c.lineCap='round'; c.lineJoin='round'; c.lineWidth=width(b.p)*st.dpr; c.beginPath(); c.moveTo(a.x*st.dpr, a.y*st.dpr); c.lineTo(b.x*st.dpr, b.y*st.dpr); c.stroke(); };
-  const dot=(c, a, color)=>{ c.fillStyle=color; c.beginPath(); c.arc(a.x*st.dpr, a.y*st.dpr, width(a.p)*st.dpr/2, 0, Math.PI*2); c.fill(); };
-  const drawStroke=(c, s)=>{ if(s.pts.length===1){ dot(c, s.pts[0], s.color); return; } for(let i=1;i<s.pts.length;i++) seg(c, s.pts[i-1], s.pts[i], s.color); };
-  function redraw(){ ctx.clearRect(0,0,cv.width,cv.height); st.strokes.forEach(s=>drawStroke(ctx, s)); hint.hidden=st.strokes.length>0||!!st.cur; }
-  const pt=e=>{ const r=cv.getBoundingClientRect(); return {x:e.clientX-r.left, y:e.clientY-r.top, p:e.pointerType==='pen'||e.pressure>0&&e.pressure!==0.5?e.pressure:null}; };
+  const paint=()=>{ const sel=(o,k)=>el.querySelectorAll(o).forEach(b=>b.classList.toggle('on', b.dataset[k]===(k==='inkT'?st.tool:st.tool==='hl'?st.hcolor:st.color)));
+    const pal=st.tool==='hl'?INK_HL:INK_INK; el.querySelector('.ink-cols').innerHTML=st.tool==='eraser'?'':pal.map(c=>'<button class="ink-c" data-ink-c="'+c[0]+'" aria-label="'+c[1]+'" title="'+c[1]+'" style="--c:'+c[0]+'"></button>').join('');
+    sel('.ink-t','inkT'); sel('.ink-c','inkC'); };
+  const size=()=>{ const r=pad.getBoundingClientRect(), W=Math.max(1, r.width-16), H=Math.max(1, r.height-16); st.k=Math.min(W/INK_W, H/INK_H);
+    const w=Math.round(INK_W*st.k), h=Math.round(INK_H*st.k); st.ox=0; st.oy=0; cv.width=Math.round(w*st.dpr); cv.height=Math.round(h*st.dpr); cv.style.width=w+'px'; cv.style.height=h+'px';
+    cv.style.left=Math.round((r.width-w)/2)+'px'; cv.style.top=Math.round((r.height-h)/2)+'px'; redraw(); };
+  function redraw(){ ctx.setTransform(1,0,0,1,0,0); ctx.fillStyle='#FFFFFF'; ctx.fillRect(0,0,cv.width,cv.height); const k=st.k*st.dpr;
+    st.strokes.filter(s=>INK_TOOLS[s.t].under).forEach(s=>inkDraw(ctx, s, k, 0, 0)); st.strokes.filter(s=>!INK_TOOLS[s.t].under).forEach(s=>inkDraw(ctx, s, k, 0, 0));
+    hint.hidden=st.strokes.length>0||!!st.cur; }
+  const at=e=>{ const r=cv.getBoundingClientRect(); return [(e.clientX-r.left)/st.k, (e.clientY-r.top)/st.k, e.pointerType==='pen'||(e.pressure>0&&e.pressure!==0.5)?e.pressure:-1]; };
   const accept=e=>{ if(e.pointerType==='pen'){ st.pen=true; return true; } return !st.pen; }; // a pen seen: the palm and the fingers no longer write
-  cv.addEventListener('pointerdown', e=>{ if(!accept(e)||e.button>0) return; e.preventDefault(); try{ cv.setPointerCapture(e.pointerId); }catch(_){}
-    st.cur={color:st.color, pts:[pt(e)], id:e.pointerId}; hint.hidden=true; dot(ctx, st.cur.pts[0], st.color); disarm(); });
-  cv.addEventListener('pointermove', e=>{ const s=st.cur; if(!s||e.pointerId!==s.id) return; e.preventDefault();
-    const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e]; (evs.length?evs:[e]).forEach(ev=>{ const p=pt(ev), a=s.pts[s.pts.length-1]; if(Math.abs(p.x-a.x)+Math.abs(p.y-a.y)<0.6) return; s.pts.push(p); seg(ctx, a, p, s.color); }); });
-  const end=e=>{ const s=st.cur; if(!s||e.pointerId!==s.id) return; st.cur=null; st.strokes.push(s); };
+  const erasing=e=>st.tool==='eraser'||e.button===5||(e.buttons&32); // the Goma, or the eraser end of the pen
+  const snap=()=>{ st.hist.push(st.strokes.slice()); if(st.hist.length>200) st.hist.shift(); st.dirty=true; };
+  const eraseAt=pt=>{ const r=14; const near=(ax,ay,bx,by)=>{ const vx=bx-ax, vy=by-ay, l=vx*vx+vy*vy, t=l?Math.max(0, Math.min(1, ((pt[0]-ax)*vx+(pt[1]-ay)*vy)/l)):0, dx=ax+t*vx-pt[0], dy=ay+t*vy-pt[1]; return dx*dx+dy*dy; };
+    const hit=s=>{ const w=inkWidth(s,-1)/2+r, p=s.p; if(p.length===3) return near(p[0],p[1],p[0],p[1])<=w*w; for(let i=3;i<p.length;i+=3) if(near(p[i-3],p[i-2],p[i],p[i+1])<=w*w) return true; return false; }; // along the line, not only at its points
+    const keep=st.strokes.filter(s=>!hit(s)); if(keep.length!==st.strokes.length){ if(!st.cur.erased){ snap(); st.cur.erased=true; } st.strokes=keep; redraw(); } };
+  cv.addEventListener('pointerdown', e=>{ if(!accept(e)||(e.button>0&&e.button!==5)) return; e.preventDefault(); try{ cv.setPointerCapture(e.pointerId); }catch(_){} disarm();
+    const pt=at(e); if(erasing(e)){ st.cur={erase:true, id:e.pointerId}; eraseAt(pt); return; }
+    const c=st.tool==='hl'?st.hcolor:st.color; st.cur={s:{t:st.tool, c, p:pt.slice()}, id:e.pointerId}; hint.hidden=true;
+    inkDraw(ctx, st.cur.s, st.k*st.dpr, 0, 0); }); // every tool shows under the pen; once lifted the page is drawn again (the highlighter goes under the ink)
+  cv.addEventListener('pointermove', e=>{ const c=st.cur; if(!c||e.pointerId!==c.id) return; e.preventDefault();
+    const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e]; (evs.length?evs:[e]).forEach(ev=>{ const pt=at(ev); if(c.erase){ eraseAt(pt); return; }
+      const p=c.s.p, n=p.length; if(Math.abs(pt[0]-p[n-3])+Math.abs(pt[1]-p[n-2])<0.8) return; p.push(pt[0], pt[1], pt[2]);
+      inkDraw(ctx, {t:c.s.t, c:c.s.c, p:p.slice(n-3)}, st.k*st.dpr, 0, 0); }); });
+  const end=e=>{ const c=st.cur; if(!c||e.pointerId!==c.id) return; st.cur=null; if(c.erase) return; snap(); st.strokes.push(c.s); redraw(); }; // the highlighter shows once lifted, under the ink
   cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
   ['touchstart','touchmove'].forEach(t=>cv.addEventListener(t, e=>e.preventDefault(), {passive:false})); // the page never scrolls nor zooms under the pen
-  const disarm=()=>{ if(!st.cancelArmed) return; st.cancelArmed=false; const b=el.querySelector('[data-ink=cancel]'); if(b){ b.textContent='Cancelar'; b.classList.remove('red'); } };
+  const disarm=()=>{ if(!st.armed) return; const b=el.querySelector('[data-ink="'+st.armed+'"]'); if(b){ b.textContent=st.armed==='cancel'?'Cancelar':'Eliminar'; b.classList.toggle('red', st.armed==='del'); } st.armed=null; };
+  const arm=(k, label)=>{ disarm(); st.armed=k; const b=el.querySelector('[data-ink="'+k+'"]'); if(b){ b.textContent=label; b.classList.add('red'); } };
   const close=()=>{ INK.on=false; window.removeEventListener('resize', size); document.removeEventListener('keydown', key, true); el.remove(); };
-  const cancel=()=>{ if(!st.strokes.length||st.cancelArmed){ close(); return; } st.cancelArmed=true; const b=el.querySelector('[data-ink=cancel]'); b.textContent='¿Descartar?'; b.classList.add('red'); }; // a second tap discards what was written
-  const key=e=>{ if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); cancel(); } else if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){ e.preventDefault(); e.stopPropagation(); st.strokes.pop(); redraw(); } };
-  el.addEventListener('click', async e=>{ const c=e.target.closest('[data-ink-c]'); if(c){ st.color=c.dataset.inkC; el.querySelectorAll('.ink-c').forEach(b=>b.classList.toggle('on', b===c)); disarm(); return; }
+  const drop=()=>{ close(); if(o.fresh&&!attOf(hostId).length){ const n=noteRec(hostId); if(n){ DB.projectNotes=DB.projectNotes.filter(x=>x!==n); save(); if(!UI.wide&&UI.stack.length&&UI.stack[UI.stack.length-1].id===hostId) pop(); else render(); } } };
+  const cancel=()=>{ if(!st.dirty||st.armed==='cancel'){ drop(); return; } arm('cancel', '¿Descartar?'); }; // a second tap discards what was written
+  const key=e=>{ if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); cancel(); } else if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){ e.preventDefault(); e.stopPropagation(); undo(); } };
+  const undo=()=>{ if(!st.hist.length) return; st.strokes=st.hist.pop(); st.dirty=true; redraw(); };
+  const keep=async()=>{ if(st.saving) return false; if(!st.strokes.length){ toast('La hoja está en blanco'); return false; } st.saving=true;
+    try{ const id=await inkSave(hostId, attId, st.strokes); if(!id){ st.saving=false; return false; } attId=id; st.dirty=false; st.saving=false; return true; }
+    catch(err){ st.saving=false; log('error','Nota a mano no guardada: '+(err&&err.message||err)); toast('No se pudo guardar la nota'); return false; } };
+  el.addEventListener('click', async e=>{ const t=e.target.closest('[data-ink-t]'); if(t){ st.tool=t.dataset.inkT; inkPref(st); paint(); disarm(); return; }
+    const c=e.target.closest('[data-ink-c]'); if(c){ if(st.tool==='hl') st.hcolor=c.dataset.inkC; else st.color=c.dataset.inkC; inkPref(st); paint(); disarm(); return; }
     const b=e.target.closest('[data-ink]'); if(!b) return; const k=b.dataset.ink;
-    if(k==='cancel'){ cancel(); return; } disarm();
-    if(k==='undo'){ st.strokes.pop(); redraw(); return; }
-    if(k==='clear'){ st.strokes=[]; redraw(); return; }
-    if(k==='save'){ if(st.saving) return; if(!st.strokes.length){ toast('La hoja está en blanco'); return; } st.saving=true;
-      try{ const file=await inkFile(st); if(!task(taskId)){ close(); return; } close(); const n=await addPhotos(taskId, [file]); if(n){ log('info','Nota a mano guardada', {strokes:st.strokes.length, w:st.w, h:st.h}); toast('Nota a mano guardada'); } }
-      catch(err){ st.saving=false; log('error','Nota a mano no guardada: '+(err&&err.message||err)); toast('No se pudo guardar la nota'); } } });
+    if(k==='cancel'){ cancel(); return; }
+    if(k==='del'){ if(st.armed!=='del'){ arm('del', '¿Eliminar página?'); return; } close(); inkDelete(attId); return; }
+    disarm();
+    if(k==='undo'){ undo(); return; }
+    if(k==='clear'){ if(!st.strokes.length) return; snap(); st.strokes=[]; redraw(); return; }
+    if(k==='save'){ if(!st.dirty&&attId){ close(); return; } if(await keep()){ close(); toast('Nota a mano guardada'); } return; }
+    if(k==='page'){ if(st.dirty||!attId){ if(!await keep()) return; } close(); toast('Página guardada'); inkSheet(hostId, null, [], {}); } });
   window.addEventListener('resize', size); document.addEventListener('keydown', key, true);
-  requestAnimationFrame(size); log('info','Nota a mano abierta'); }
-// The page as an image: white paper, the strokes as drawn, cut to the part written on (with a margin) so a few lines are not a huge empty sheet
-function inkFile(st){ let x0=Infinity, y0=Infinity, x1=-Infinity, y1=-Infinity; st.strokes.forEach(s=>s.pts.forEach(p=>{ x0=Math.min(x0,p.x); y0=Math.min(y0,p.y); x1=Math.max(x1,p.x); y1=Math.max(y1,p.y); }));
-  const m=24; x0=Math.max(0, x0-m); y0=Math.max(0, y0-m); x1=Math.min(st.w, x1+m); y1=Math.min(st.h, y1+m);
-  const W=Math.max(1, x1-x0), H=Math.max(1, y1-y0), k=Math.min(2, 2048/Math.max(W, H)); // up to 2048 px on the long side, as any photo (decision 29)
-  const c=document.createElement('canvas'); c.width=Math.round(W*k); c.height=Math.round(H*k); const g=c.getContext('2d');
-  g.fillStyle='#FFFFFF'; g.fillRect(0,0,c.width,c.height);
-  st.strokes.forEach(s=>{ const sc=p=>({x:(p.x-x0)*k, y:(p.y-y0)*k, p:p.p}); g.strokeStyle=g.fillStyle=s.color; g.lineCap='round'; g.lineJoin='round';
-    const w=p=>Math.max(1, 2.4*(0.45+(p.p==null?0.5:p.p)))*k;
-    if(s.pts.length===1){ const a=sc(s.pts[0]); g.beginPath(); g.arc(a.x, a.y, w(s.pts[0])/2, 0, Math.PI*2); g.fill(); return; }
-    for(let i=1;i<s.pts.length;i++){ const a=sc(s.pts[i-1]), b=sc(s.pts[i]); g.lineWidth=w(s.pts[i]); g.beginPath(); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); g.stroke(); } });
-  return new Promise((res, rej)=>c.toBlob(b=>b?res(new File([b], 'nota-a-mano.png', {type:'image/png'})):rej(new Error('sin imagen')), 'image/png')); }
+  paint(); requestAnimationFrame(size); log('info', attId?'Nota a mano abierta':'Nota a mano nueva'); }
+function inkPref(st){ const was=DB.settings.ink||{}; DB.settings.ink={t:st.tool==='eraser'?(was.t||'pen'):st.tool, c:st.color, h:st.hcolor}; try{ save(); }catch(e){} } // the last tool that writes and its colours, on this device (the Goma is not kept)
+// Keeps the page: a new attachment (the creation time of the page it replaces, so it keeps its place); the replaced one leaves
+async function inkSave(hostId, oldId, strokes){ const host=inkHost(hostId); if(!host) return null; if(!teamRoomOk()) return null;
+  const blob=new Blob([inkSVG(strokes)], {type:INK_MIME}), c=inkCanvas(strokes, THUMB_SIDE*1.4/INK_W), thumb=await canvasBlob(c, 'image/jpeg', THUMB_Q);
+  const id=uid(), now=new Date().toISOString(), old=oldId?att(oldId):null;
+  await FS.putFile(id, blob, {pending:true, thumb}); fuMake(id,'t',thumb);
+  batch(()=>{ if(old) DB.attachments=DB.attachments.filter(a=>a.id!==old.id);
+    DB.attachments.push({id, taskId:hostId, kind:'photo', path:null, mime:INK_MIME, size:blob.size, width:INK_W, height:INK_H, durationMs:null, created:old?old.created:now, modified:now});
+    inkTouch(hostId); });
+  log('info', old?'Nota a mano actualizada':'Nota a mano guardada', {strokes:strokes.length, size:blob.size}); haptic(8); attFlushSoon(); inkRepaint(hostId); return id; }
+// A page added, changed or removed makes its task or its note newer (decision 29: as any attachment)
+function inkTouch(hostId){ if(task(hostId)) updTask(hostId, {}); else { const n=noteRec(hostId); if(n){ n.modified=new Date().toISOString(); } save(); } }
+function inkRepaint(hostId){ if(task(hostId)) attPaint(hostId); else { if(busyEditing()||touchDrag){ staleView=true; return; } render(); } }
+function inkDelete(id){ const a=att(id); if(!a) return; const host=a.taskId; batch(()=>{ DB.attachments=DB.attachments.filter(x=>x.id!==id); inkTouch(host); }); haptic(14); inkRepaint(host); log('info','Página a mano eliminada');
+  toast('Página eliminada', ()=>{ if(!att(a.id)) batch(()=>{ DB.attachments.push(a); inkTouch(host); }); inkRepaint(host); }); }
+
+/* ---------- Project notes: their handwritten pages ---------- */
+function inkNoteGroupHTML(n){ const ps=attOf(n.id,'photo');
+  return '<div class="nink" data-note="'+esc(n.id)+'">'+(ps.length?'<div class="group-title">Páginas a mano</div><div class="group att-group"><div class="att-grid">'+ps.map(attTileHTML).join('')+'</div>'+
+    '<button class="cell link" data-act="inkClaude">'+INKI.claude+'<span class="lbl">Acta con Claude</span></button></div>':'')+
+    '<div class="group"><button class="cell link" data-act="inkNotePage">'+INKI.pen+'<span class="lbl">'+(ps.length?'Añadir página a mano':'Escribir a mano')+'</span></button></div></div>'; }
+// «Nueva nota a mano» in a project's notes: a note titled with the day, and its first page open at once
+function newInkNote(pid){ const n=newNote(pid); if(!n) return; n.title=inkTitle(); save(); if(UI.wide) render(); else { const t=document.querySelector('.screen.note [data-role=ntitle]'); if(t){ t.value=n.title; t.blur(); } }
+  inkSheet(n.id, null, [], {fresh:true}); }
+
+/* ---------- Acta con Claude ---------- */
+// The pages and photos of a task or a note as images, and a request for the minutes and the actions one per line («Acción (Responsable) día»),
+// the way Pegar varias líneas creates tasks. Shared where the device can share files (the Claude app among them); else the images are
+// downloaded. The request is copied too, for an app that keeps the images and drops the text
+async function inkClaude(hostId){ const x=task(hostId), n=x?null:noteRec(hostId); if(!x&&!n) return; flushEdits();
+  const ps=attOf(hostId,'photo'); if(!ps.length){ toast('No hay páginas ni fotos que enviar'); return; }
+  const files=[]; let k=0;
+  for(const a of ps){ k++; const f=await attFile(a); if(!f) continue;
+    if(isInk(a)){ const s=inkParse(await f.text()); if(!s) continue; const png=await canvasBlob(inkCanvas(s, 1.6), 'image/png'); files.push(new File([png], 'pagina-'+k+'.png', {type:'image/png'})); }
+    else files.push(new File([f], 'foto-'+k+'.'+(ATT_EXT[baseMime(a.mime)]||'jpg'), {type:baseMime(a.mime)||'image/jpeg'})); }
+  if(!files.length){ toast('Las páginas no están en este dispositivo todavía'); return; }
+  const text=actaPrompt(x||n, !!x); log('info','Acta con Claude', {pages:files.length});
+  try{ await navigator.clipboard.writeText(text); }catch(e){}
+  if(navigator.canShare&&navigator.canShare({files})){ try{ await navigator.share({files, text, title:'Acta'}); toast('Petición copiada también, por si Claude solo recibe las imágenes'); return; }catch(e){ if(e&&e.name==='AbortError') return; } }
+  files.forEach(f=>{ const u=URL.createObjectURL(f), l=document.createElement('a'); l.href=u; l.download=f.name; document.body.appendChild(l); l.click(); l.remove(); setTimeout(()=>URL.revokeObjectURL(u), 4000); });
+  toast('Imágenes descargadas y petición copiada: pégalas en Claude'); }
+function actaPrompt(r, isTask){ const p=proj(r.projectId), title=String((isTask?r.title:r.title)||'').trim()||'Reunión', notes=String((isTask?r.notes:r.body)||'').trim();
+  const d=isTask&&r.date?r.date:localDay(r.created||new Date().toISOString())||todayStr(), day=new Date(d+'T12:00:00').toLocaleDateString('es-ES', {weekday:'long', day:'numeric', month:'long', year:'numeric'});
+  return ['Redacta el acta de esta reunión a partir de mis notas manuscritas, que van en las imágenes.', '', 'Reunión: '+title]
+    .concat(p?['Proyecto: '+p.name]:[]).concat(['Fecha: '+day]).concat(notes?['', 'Notas escritas:', notes]:[])
+    .concat(['', 'Estructura: asistentes, temas tratados, acuerdos y próximos pasos. Redacción sobria, en español, sin añadir nada que no esté en las notas; lo que no se lea, márcalo como [ilegible].',
+      '', 'Al final, en un bloque aparte titulado «Tareas», escribe cada acción en una línea, sin viñetas ni números, así: «Acción (Responsable) día», por ejemplo «Enviar la propuesta revisada (Jorge) viernes». Si no hay responsable o día, quítalos. Ese bloque lo pegaré en mi app de tareas.']).join('\n'); }
 
 /* ---------- Shared from another app (Android) ---------- */
 const SHARE_IDB='tareas-share';

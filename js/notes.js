@@ -33,7 +33,7 @@ function addNote(pid){ const t=new Date().toISOString(), n={id:uid(), projectId:
 function saveNoteEdit(n, patch){ Object.assign(n, patch, {modified:new Date().toISOString()}); dataVer++;
   editPatch={id:n.id, note:true, patch:Object.assign(editPatch&&editPatch.id===n.id?editPatch.patch:{}, patch, {modified:n.modified})};
   clearTimeout(editSaveT); editSaveT=setTimeout(save, 400); }
-const noteEmpty = n => !String(n.title||'').trim() && !String(n.body||'').trim();
+const noteEmpty = n => !String(n.title||'').trim() && !String(n.body||'').trim() && !DB.attachments.some(a=>a.taskId===n.id); // its handwritten pages count (js/ink.js)
 // A note left with nothing written goes quietly. Returns true when it went
 function noteLeft(id){ const n=id&&noteRec(id); if(!n||!NOTE_MINE.has(id)) return false; flushEdits(); if(!noteEmpty(n)) return false;
   DB.projectNotes=DB.projectNotes.filter(x=>x!==n); if(UI.noteOpen===id) UI.noteOpen=null; if(UI.noteEdit===id) UI.noteEdit=null; save(); log('info','Nota vacía descartada'); return true; }
@@ -60,6 +60,7 @@ function noteBodyHTML(body){ const ls=noteParse(body); let end=ls.length; while(
 function notePreview(n, q){ const ls=String(n.body||'').split('\n').map(l=>l.replace(LIST_MARK,'').trim()).filter(Boolean), t=String(n.title||'').trim();
   let title=t, rest=ls; if(!title&&ls.length){ title=ls[0]; rest=ls.slice(1); }
   let prev=rest[0]||''; if(q){ const nq=norm(q), hit=rest.find(l=>norm(l).includes(nq)); if(hit) prev=hit; }
+  if(!prev&&DB.attachments.some(a=>a.taskId===n.id)) prev='Nota a mano'; // only handwritten pages (js/ink.js)
   return {title:title||'Nueva nota', prev}; }
 const noteWhen = iso => { if(!iso) return ''; const d=localDay(iso); return d===todayStr()?fmtTime(iso):fmtDate(d); };
 const noteMeta = n => { const w=fmtDateTime(noteTime(n)); return w?'Modificada '+w[0].toLowerCase()+w.slice(1):''; };
@@ -83,10 +84,11 @@ function projSegHTML(p){ const t=projTab(p.id), nt=pendingFor('todas', p.id).len
   return '<div class="seg pseg" role="tablist" aria-label="Contenido del proyecto">'+b('tasks','Tareas',nt)+b('notes','Notas',nn)+'</div>'; }
 // iPhone: the notes of a project, pinned ones first
 function notesListHTML(p){ const ns=notesOf(p.id);
-  if(!ns.length) return '<div class="empty">'+I.note.replace('<svg','<svg style="width:44px;height:44px"')+'<b>Sin notas</b>Apunta aquí lo que no es una tarea: acuerdos, contactos o ideas del proyecto.<div class="acts"><button class="btn-link" data-act="newNote" data-project="'+esc(p.id)+'">Nueva nota</button></div></div>';
+  if(!ns.length) return '<div class="empty">'+I.note.replace('<svg','<svg style="width:44px;height:44px"')+'<b>Sin notas</b>Apunta aquí lo que no es una tarea: acuerdos, contactos o ideas del proyecto.<div class="acts"><button class="btn-link" data-act="newNote" data-project="'+esc(p.id)+'">Nueva nota</button><button class="btn-link" data-act="newInkNote" data-project="'+esc(p.id)+'">Nueva nota a mano</button></div></div>';
   const pin=ns.filter(n=>n.pinned), rest=ns.filter(n=>!n.pinned), R=n=>noteRowHTML(n);
   return (pin.length?'<div class="group-title">Fijadas</div><div class="group">'+pin.map(R).join('')+'</div>'+(rest.length?'<div class="group-title">Notas</div>':''):'')+(rest.length?'<div class="group">'+rest.map(R).join('')+'</div>':'')+
-    '<div class="group"><button class="cell link" data-act="newNote" data-project="'+esc(p.id)+'">'+I.plus.replace('<svg','<svg style="width:18px;height:18px"')+'<span class="lbl">Nueva nota</span></button></div>'+
+    '<div class="group"><button class="cell link" data-act="newNote" data-project="'+esc(p.id)+'">'+I.plus.replace('<svg','<svg style="width:18px;height:18px"')+'<span class="lbl">Nueva nota</span></button>'+
+    '<button class="cell link" data-act="newInkNote" data-project="'+esc(p.id)+'">'+INKI.pen+'<span class="lbl">Nueva nota a mano</span></button></div>'+
     '<div class="footnote">Desliza una nota a la izquierda para eliminarla. Mantenla pulsada para fijarla arriba o compartirla.</div>'; }
 // The note itself: title, when it changed, and the text (the drawn view, or the text area while it is being written)
 function noteEditorHTML(n){ const ed=UI.noteEdit===n.id;
@@ -103,14 +105,14 @@ function noteToolsHTML(n){ return '<div class="ntools"><span class="grow"></span
 function noteTasksCellHTML(n){ const k=noteTaskLines(n.body).length; return k?'<div class="group ntasks"><button class="cell link" data-act="noteTasks">'+I.list.replace('<svg','<svg style="width:18px;height:18px"')+'<span class="lbl">Crear tareas</span><span class="val">'+k+(k===1?' línea':' líneas')+'</span></button></div>':''; }
 function viewNote(id){ const n=noteRec(id); if(!n) return ''; const p=proj(n.projectId);
   return '<header class="nav"><div class="nav-row"><button class="back" data-act="back">'+I.back+'Atrás</button><div class="nav-title">'+(p?'<span class="pdot" style="width:10px;height:10px;border-radius:50%;background:'+p.color+';display:inline-block;margin-right:6px;vertical-align:1px"></span>'+esc(p.name):'Nota')+'</div><div class="actions"><button class="action" data-act="noteShare" aria-label="Compartir">'+I.share+'</button><button class="action" data-act="noteMenu" aria-label="Más">'+I.more+'</button></div></div></header>'+
-    '<div class="scroll"><div class="group nedit-g">'+noteEditorHTML(n)+'</div>'+noteTasksCellHTML(n)+'</div>'; }
+    '<div class="scroll"><div class="group nedit-g">'+noteEditorHTML(n)+'</div>'+inkNoteGroupHTML(n)+noteTasksCellHTML(n)+'</div>'; } // its handwritten pages (js/ink.js)
 // Desktop: the list of the project's notes beside the open one; the search of the column head filters the list
 function deskNotesHTML(p){ const all=notesOf(p.id), q=UI.query, list=q?noteHits(q, p.id):all; let cur=noteRec(UI.noteOpen);
   if(!cur||cur.projectId!==p.id||(q&&!list.includes(cur))) cur=list[0]||null; UI.noteOpen=cur?cur.id:null;
   const pin=list.filter(n=>n.pinned), rest=list.filter(n=>!n.pinned), R=n=>noteRowHTML(n, {on:cur===n, q});
   const items=list.length?(pin.length?'<div class="ngt">Fijadas</div>'+pin.map(R).join('')+(rest.length?'<div class="ngt">Notas</div>':''):'')+rest.map(R).join(''):'<div class="nlempty">'+(q?'Sin resultados':'Todavía ninguna')+'</div>';
-  return '<div class="nsplit"><div class="nlist" data-keep="nlist" role="listbox" aria-label="Notas de '+esc(p.name)+'"><button class="nnew" data-act="newNote" data-project="'+esc(p.id)+'" title="Nueva nota (N)">'+I.plus+'<span>Nueva nota</span><span class="kbd">N</span></button>'+items+'</div>'+
-    '<div class="ned" data-keep="ned:'+(cur?esc(cur.id):'')+'">'+(cur?noteEditorHTML(cur):'<div class="empty">'+I.note+'<b>Sin notas</b>Crea una con Nueva nota o con la tecla N.</div>')+'</div></div>'; }
+  return '<div class="nsplit"><div class="nlist" data-keep="nlist" role="listbox" aria-label="Notas de '+esc(p.name)+'"><button class="nnew" data-act="newNote" data-project="'+esc(p.id)+'" title="Nueva nota (N)">'+I.plus+'<span>Nueva nota</span><span class="kbd">N</span></button><button class="nnew" data-act="newInkNote" data-project="'+esc(p.id)+'">'+INKI.pen+'<span>Nueva nota a mano</span></button>'+items+'</div>'+
+    '<div class="ned" data-keep="ned:'+(cur?esc(cur.id):'')+'">'+(cur?noteEditorHTML(cur)+inkNoteGroupHTML(cur):'<div class="empty">'+I.note+'<b>Sin notas</b>Crea una con Nueva nota o con la tecla N.</div>')+'</div></div>'; }
 
 /* ---------- Repainting in place while typing (the field keeps its focus and the iPhone keyboard stays) ---------- */
 // The rows of a note in any list on screen, its date line and its Crear tareas; the order follows on the next drawing
@@ -141,7 +143,7 @@ function noteEnter(e, ta){ if(e.key!=='Enter'||e.shiftKey||e.isComposing||e.altK
 // The fields of a drawn note get their listeners and heights (iPhone screen or desktop column)
 function bindNote(scope){ const ed=scope&&scope.querySelector('.nedit[data-note]'); if(!ed||ed._nb) return; ed._nb=1; const id=ed.dataset.note;
   const ti=ed.querySelector('[data-role=ntitle]'), bo=ed.querySelector('[data-role=nbody]'); let bt=null;
-  noteGrow(ti); if(ed.querySelector('.nbw.editing')) noteGrow(bo);
+  noteGrow(ti); if(ed.querySelector('.nbw.editing')) noteGrow(bo); attHydrate(ed.closest('.scroll, .ned')||ed); // the thumbnails of its handwritten pages (js/ink.js)
   ti.addEventListener('input', ()=>{ const n=noteRec(id); if(!n) return; const v=ti.value.replace(/\n/g,' '); if(v!==ti.value) ti.value=v; saveNoteEdit(n, {title:v}); noteGrow(ti); noteRowsPaint(n); });
   ti.addEventListener('keydown', e=>{ if(e.key==='Enter'&&!e.isComposing){ e.preventDefault(); noteEditAt(ed, null, true); } }); // Intro goes on to the text, the keyboard stays
   ti.addEventListener('blur', ()=>{ if(!deskRedraw) flushEdits(); });
@@ -172,10 +174,10 @@ function noteStep(dir){ const its=[...document.querySelectorAll('#desk .nlist [d
 // Eliminar, with Deshacer. From the note's own screen (iPhone) the screen goes back first; on the desktop the next note of the list opens
 function deleteNote(id){ const i=DB.projectNotes.findIndex(n=>n&&n.id===id); if(i<0) return; flushEdits();
   let next=null; if(UI.wide&&UI.noteOpen===id){ const its=[...document.querySelectorAll('#desk .nlist [data-pn]')].map(e=>e.dataset.pn), k=its.indexOf(id); next=its[k+1]||its[k-1]||null; }
-  const [n]=DB.projectNotes.splice(i,1); if(UI.noteEdit===id) UI.noteEdit=null; if(UI.noteOpen===id) UI.noteOpen=next; save(); haptic(14); log('info','Nota de proyecto eliminada');
+  const [n]=DB.projectNotes.splice(i,1), pages=cutAttachments(new Set([id])); if(UI.noteEdit===id) UI.noteEdit=null; // its handwritten pages go with it and come back with Deshacer if(UI.noteOpen===id) UI.noteOpen=next; save(); haptic(14); log('info','Nota de proyecto eliminada');
   const top=!UI.wide&&UI.stack[UI.stack.length-1]; if(top&&top.kind==='note'&&top.id===id) pop(); else render();
-  if(noteEmpty(n)) return; // nothing written: nothing to give back
-  toast('Nota eliminada', ()=>{ if(!noteRec(n.id)) DB.projectNotes.push(n); if(UI.wide&&deskNotesOn()) UI.noteOpen=n.id; save(); }); }
+  if(noteEmpty(n)&&!pages.length) return; // nothing written: nothing to give back
+  toast('Nota eliminada', ()=>{ if(!noteRec(n.id)) DB.projectNotes.push(n); putAttachments(pages); if(UI.wide&&deskNotesOn()) UI.noteOpen=n.id; save(); }); }
 function togglePin(id){ const n=noteRec(id); if(!n) return; flushEdits(); n.pinned=!n.pinned; n.modified=new Date().toISOString(); save(); haptic(8); log('info', n.pinned?'Nota fijada':'Nota sin fijar');
   if(UI.wide||!UI.stack.length||UI.stack[UI.stack.length-1].kind!=='note') render(); else { notePaint(id); UI.stack.slice(0,-1).forEach(s=>{ s.el.dataset.dirty='1'; }); scheduleRefresh(); } // the note's own screen stays as it is
   toast(n.pinned?'Nota fijada arriba':'Nota sin fijar'); }
@@ -236,6 +238,8 @@ function noteClick(e){ const t=e.target; if(pitClick(e)) return true; // decisio
     const l=t.closest('[data-ln]'), ed=vw.closest('.nedit'); noteEditAt(ed, l?+l.dataset.ln:null); return true; }
   const act=t.closest('[data-act]'), a=act&&act.dataset.act;
   if(a==='newNote'){ newNote(act.dataset.project||(UI.deskView||'').slice(8)); return true; }
+  if(a==='newInkNote'){ newInkNote(act.dataset.project||(UI.deskView||'').slice(8)); return true; } // Enric, 29 November: pages written with the pen (js/ink.js)
+  if((a==='inkNotePage'||a==='inkClaude')&&t.closest('[data-note]')){ const id=noteIdOf(e); if(id){ if(a==='inkClaude') inkClaude(id); else inkSheet(id, null, []); } return true; }
   if(a==='noteShare'||a==='noteMenu'||a==='notePin'||a==='noteTasks'){ const id=noteIdOf(e); if(!id) return true;
     if(a==='noteShare') shareNote(id); else if(a==='notePin') togglePin(id); else if(a==='noteTasks'){ if(UI.wide) noteTasksDesk(id); else noteTasksSheet(id); }
     else noteMenu(id, {anchor:act, align:'right'}); return true; }

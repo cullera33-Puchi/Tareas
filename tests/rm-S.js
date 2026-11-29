@@ -132,6 +132,14 @@ async function pullDown(page, sel){ const b=await page.evaluate(s=>{ const e=doc
   let a = await acct(A.page);
   check('A_signedOut_ui', a && a.cells[0]==='Iniciar sesión con Google' && /^Al iniciar sesión, tus tareas se guardan en tu cuenta/.test(a.foot), a);
   check('A_noCallsSignedOut', fake.calls.length===0, fake.calls);
+  // Enric, 29 November: a new device of an account whose Trabajo is called Deloitte takes the server's spaces by place, not a new empty Trabajo
+  const byPlace = await A.page.evaluate(()=>{ const ini=()=>[{id:'trabajo',name:'Trabajo',order:0,created:'x'},{id:'personal',name:'Personal',order:1,created:'x'}];
+    const pool=[{id:'u-pers',name:'Personal',order:1,created:'a'},{id:'u-del',name:'Deloitte',order:0,created:'a'}];
+    const W={spaces:ini(), projects:[], tasks:[{id:'k',spaceId:'trabajo'}], voiceNotes:[], attachments:[], settings:{activeSpace:'trabajo'}}; const out=syncRemapSpaces(W, pool);
+    const W2={spaces:ini(), projects:[], tasks:[], voiceNotes:[], attachments:[], settings:{activeSpace:'trabajo'}}; syncRemapSpaces(W2, [{id:'u-only',name:'Casa',order:0,created:'a'}]);
+    return {ids:W.spaces.map(s=>s.id+':'+s.name), active:W.settings.activeSpace, task:W.tasks[0].spaceId, ww:W.settings.workWeek, place:out.map(o=>o.byPlace), ids2:W2.spaces.map(s=>s.id), active2:W2.settings.activeSpace}; });
+  check('first_by_place', byPlace.ids.join(',')==='u-del:Deloitte,u-pers:Personal' && byPlace.active==='u-del' && byPlace.task==='u-del' && byPlace.ww && byPlace.ww['u-del']===true && byPlace.place.join()==='true,false'
+    && byPlace.ids2[0]==='u-only' && byPlace.ids2.length===2 && byPlace.ids2[1]!=='personal' && byPlace.active2==='u-only', byPlace);
   const before = await A.page.evaluate(()=>({tasks:DB.tasks.length}));
   await A.page.click('[data-act=signIn]'); check('A_firstSync', await synced(A.page));
   const A1 = await A.page.evaluate(async()=>{ const b=await BK.list(); const snap=b.length?await BK.get(b[0].date):null;

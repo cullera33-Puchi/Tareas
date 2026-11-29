@@ -3,7 +3,9 @@
     "version": "0.42.1",
     "date": "2026-11-29",
     "items": [
-      "Fuera «Agitar para deshacer»: para deshacer, toca Deshacer en el aviso."
+      "Fuera «Agitar para deshacer»: para deshacer, toca Deshacer en el aviso.",
+      "En Ajustes desaparece la sección Gestos, que solo tenía esa opción.",
+      "La app ya no pide permiso de movimiento al abrirse en el iPhone."
     ]
   },
   {

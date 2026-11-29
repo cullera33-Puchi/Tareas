@@ -1968,41 +1968,9 @@ body:not(.desktop) .row-meta .micons .ish svg{width:13px;height:13px;display:blo
 .fb-log pre{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;} /* v0.40.1: the log can be selected too */
 
 /* Enric, 29 November: «Pantalla de tinta electrónica» (Boox Note Air4 C). No movement (it leaves a trace), no translucency, stronger greys and lines */
-:root.eink{ --bg:#FFFFFF; --card:#FFFFFF; --ink:#000000; --ink2:#2C2C2E; --ink3:#48484A; --sep:#636366; --fill:#EFEFF0; --fill2:#BDBDBD; --press:#D6D6D6;
-  --blue:#0038B8; --red:#C4161C; --orange:#A84300; --green:#17773A; --greentx:#17773A; --qhl:rgba(0,56,184,.18);
-  --bar:#FFFFFF; --mat:#FFFFFF; --ghbg:#FFFFFF; --pmmat:#FFFFFF; --pmsep:#636366; --dim:rgba(0,0,0,.18);
-  --dmain:#FFFFFF; --dside:#FFFFFF; --dgroup:#FFFFFF; --dline:rgba(0,0,0,.45); --dhov:rgba(0,0,0,.06); --dsel:#000000; --dfield:#FFFFFF; --mmat:#FFFFFF; --msep:rgba(0,0,0,.45); --dgh:#FFFFFF; --mshadow:0 0 0 1.5px #000;
-  font-size:18px; }
-/* v0.41.1 (Enric, 29 November: «que se vea más claro»): white paper, black lines and text a step heavier; colour only as a mark, never as a pale fill */
-:root.eink body{ font-weight:500; -webkit-font-smoothing:auto; }
-.eink .nav, .eink .app.desktop .main-head{ border-bottom:1.5px solid #000; }
-.eink .group{ border:1.5px solid #000; }
-.eink .app.desktop .group{ border:0; }
-.eink .app.desktop .pane .group{ border:1.5px solid #000; }
-.eink .group-title{ color:#000; font-weight:600; }
-.eink .tag{ background:#FFFFFF!important; color:#000!important; box-shadow:inset 0 0 0 1.5px var(--pc); font-weight:600; }
-.eink .row-meta, .eink .rsub{ color:var(--ink2); }
-.eink .row-meta .carried, .eink .rsub .carried{ font-weight:600; }
-.eink .check{ border:2px solid #000; }
-.eink .app.desktop .check{ border-width:1.6px; }
-.eink .seg{ background:#FFFFFF; box-shadow:inset 0 0 0 1.5px #000; }
-.eink .seg button{ color:#000; }
-.eink .seg button.on{ background:#000; color:#FFFFFF; box-shadow:none; }
-.eink .seg button.on .n{ color:#FFFFFF; }
-.eink .chip{ background:#FFFFFF; box-shadow:inset 0 0 0 1.5px #000; color:#000; }
-.eink .chip.on{ background:#000!important; color:#FFFFFF!important; }
-.eink .search{ background:#FFFFFF; box-shadow:inset 0 0 0 1.5px #000; color:#000; }
-.eink .search input::placeholder{ color:#48484A; }
-.eink .fab{ background:#000; box-shadow:none; }
-.eink .tabbar{ background:#FFFFFF; border-top:1.5px solid #000; }
-.eink .tabbar button{ color:#48484A; }
-.eink .tabbar button.on{ color:#000; font-weight:700; }
-.eink .side .it.on, .eink .app.desktop .side .it.on{ background:#000; color:#FFFFFF; }
-.eink .side .it.on .n, .eink .app.desktop .side .it.on .n{ color:#FFFFFF; }
-.eink .side .it.on svg, .eink .app.desktop .side .it.on svg{ color:#FFFFFF; }
-.eink .app.desktop .side{ border-right:1.5px solid #000; }
-.eink .wcard{ background:#FFFFFF; box-shadow:inset 0 0 0 1px #000; }
-.eink .wcard.carried{ box-shadow:inset 0 0 0 2px var(--orange); }
+:root.eink{ --ink2:#3A3A3C; --ink3:#5A5A5E; --sep:#6E6E73; --fill:#E0E0E0; --fill2:#BDBDBD; --press:#D0D0D0;
+  --bar:#FFFFFF; --mat:#FFFFFF; --ghbg:#FFFFFF; --pmmat:#FFFFFF; --pmsep:#6E6E73; --dim:rgba(0,0,0,.18);
+  --dside:#F2F2F2; --dgroup:#F2F2F2; --dline:rgba(0,0,0,.35); --mmat:#FFFFFF; --msep:rgba(0,0,0,.35); --dgh:#FFFFFF; --mshadow:0 0 0 1px #000; }
 .eink *, .eink *::before, .eink *::after{ transition:none!important; animation:none!important; -webkit-backdrop-filter:none!important; backdrop-filter:none!important; scroll-behavior:auto!important; }
 .eink .app.sheet-open{ transform:none!important; }
 .eink .sheet, .eink #pmenu .pm, .eink .toast{ box-shadow:0 0 0 1.5px #000!important; }

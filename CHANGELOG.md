@@ -1,5 +1,9 @@
 # Registro de cambios
 
+## v0.42.1. Fuera «Agitar para deshacer» (29 de noviembre de 2026)
+
+Pedido por Enric. Desaparecen el gesto, su interruptor en Ajustes (sección Gestos, solo iPhone) y el permiso de movimiento (`armShake`, `toggleShake`, `onMotion`, `settings.shakeUndo`). Deshacer sigue en el botón del aviso y, en el escritorio, con Comando Z. Sin cambios de datos. Comprobación `noShake` en `batch6`.
+
 ## v0.42.0. Importar PDF de la Boox y fuera el editor a mano (29 de noviembre de 2026)
 
 Decidido por Enric: el editor de notas a mano no refrescaba bien en la Boox; en su lugar, traer las notas de Boox Notes. Opciones elegidas: quitar solo el editor, PDF ahora y el formato .note después (con un archivo de ejemplo), y las páginas como nota de proyecto.

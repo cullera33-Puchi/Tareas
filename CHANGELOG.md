@@ -1,5 +1,16 @@
 # Registro de cambios
 
+## v0.42.0. Importar PDF de la Boox y fuera el editor a mano (29 de noviembre de 2026)
+
+Decidido por Enric: el editor de notas a mano no refrescaba bien en la Boox; en su lugar, traer las notas de Boox Notes. Opciones elegidas: quitar solo el editor, PDF ahora y el formato .note después (con un archivo de ejemplo), y las páginas como nota de proyecto.
+
+- Fuera el editor: desaparecen «Nota a mano» en los adjuntos, «Nueva nota a mano» y «Añadir página a mano», y su código (`inkSheet`, `inkOpen`, `inkSave`, `newInkNote`) y estilos. Las páginas ya escritas siguen como imágenes: se ven, se abren en el visor, se borran y entran en el Acta.
+- «Importar PDF» en las notas de un proyecto (iPhone y escritorio): elige un PDF y crea una nota con el nombre del archivo y una imagen JPEG por página (2.048 px por el lado largo, como las fotos), hasta 60 páginas. Las páginas son adjuntos de tipo foto de la nota, cifrados y sincronizados como cualquier foto (`pdfPages`, `pdfImport`, `pdfPick` en `js/ink.js`). pdf.js 3.11.174 (versión legacy, licencia Apache 2.0) en `vendor/pdfjs-3.11.174`, cargado solo al importar y fuera de `SHELL`; se abre con `isEvalSupported` desactivado.
+- Desde otras apps de Android: un PDF compartido con Tareas abre «Importar notas» con los proyectos del espacio (`pdfShareSheet`). Las imágenes siguen yendo a una tarea; otros archivos avisan de que solo se reciben imágenes y PDF.
+- Corregido: desde la v0.41.0, borrar una nota de proyecto no guardaba el borrado en el momento (un comentario tapaba la orden de guardar), así que si se cerraba la app justo después la nota volvía. También se arregla, en esta misma versión, que borrar una nota de voz no la quitara de la pantalla. Comprobación `note_delete_pages` en `rm-INK`, que falla con el código anterior.
+- Las páginas verticales de una nota se ven enteras, como una hoja, y la lista de notas dice «N páginas» en una nota sin texto.
+- Prueba `rm-INK` reescrita: sin editor, página antigua visible, importar PDF, dibujo de la página, Acta, líneas con responsable, borrar la nota con sus páginas y PDF compartido.
+
 ## v0.41.1. Nota a mano más grande y más rápida, y espacios en un dispositivo nuevo (29 de noviembre de 2026)
 
 Pedido por Enric tras probar la v0.41.0 en la Boox Note Air4 C.

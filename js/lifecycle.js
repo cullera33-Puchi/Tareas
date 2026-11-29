@@ -1,5 +1,5 @@
 'use strict';
-/* Tareas. Life of the app: pull to refresh, shake to undo, keyboard, badge, day change, return to Hoy and reload when another window writes.
+/* Tareas. Life of the app: pull to refresh, keyboard, badge, day change, return to Hoy and reload when another window writes.
    A classic script: index.html loads every file of js/ in order and they share their global names. Only declarations and
    listeners run at load; the start itself (first screen, timers, sync, service worker) is in boot.js, the last file. */
 /* ---------- Pull to refresh (iPhone: Tareas and a project) ---------- */
@@ -40,20 +40,6 @@ function logSheet(){
       if(b.dataset.x==='clear'){ closeSheet(); logClear(); } };
   });
 }
-
-/* Shake to undo (optional): undoes the action whose toast is still showing */
-let shakeArmed=false, lastShake=0, lastAcc=null;
-function onMotion(e){ const a=e.accelerationIncludingGravity; if(!a) return; if(lastAcc){ const d=Math.abs(a.x-lastAcc.x)+Math.abs(a.y-lastAcc.y)+Math.abs(a.z-lastAcc.z); if(d>30 && Date.now()-lastShake>1200){ lastShake=Date.now(); if(undoFn && !toastLbl){ haptic(15); $('#toastBtn').click(); } } } lastAcc={x:a.x,y:a.y,z:a.z}; } // a shake undoes an action, never installs an update
-function armShake(){ if(shakeArmed) return; shakeArmed=true; window.addEventListener('devicemotion', onMotion); }
-function disarmShake(){ shakeArmed=false; window.removeEventListener('devicemotion', onMotion); }
-async function toggleShake(){
-  if(DB.settings.shakeUndo){ DB.settings.shakeUndo=false; save(); disarmShake(); render(); return; }
-  try{ if(typeof DeviceMotionEvent!=='undefined' && typeof DeviceMotionEvent.requestPermission==='function'){ const st=await DeviceMotionEvent.requestPermission(); if(st!=='granted'){ toast('Sin permiso de movimiento'); log('warn','Permiso de movimiento: '+st); return; } } }
-  catch(e){ toast('Sin permiso de movimiento'); log('warn','Permiso de movimiento: '+(e&&e.message||e)); return; }
-  DB.settings.shakeUndo=true; save(); armShake(); haptic(8); render(); toast('Agitar para deshacer activado');
-}
-if(DB.settings.shakeUndo){ armShake(); // iOS asks again per launch: re-request on the first touch
-  if(typeof DeviceMotionEvent!=='undefined' && typeof DeviceMotionEvent.requestPermission==='function'){ const once=()=>{ document.removeEventListener('touchend', once); DeviceMotionEvent.requestPermission().catch(()=>{}); }; document.addEventListener('touchend', once); } }
 
 /* Keyboard: reposition sheets */
 let kbNow=0;

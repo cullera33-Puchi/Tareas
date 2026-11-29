@@ -34,13 +34,10 @@ const srv = http.createServer((req,res)=>{ let p = decodeURIComponent(req.url.sp
   r.allDone = await page.evaluate(()=>({left:pendingFor('hoy').length, line:(document.querySelector('.screen.root[data-root=tareas] .hoydone')||{}).textContent||null, big:!!document.querySelector('.screen.root[data-root=tareas] .empty')}));
   if(r.allDone.left===0 && !(r.allDone.line==='Todo hecho por hoy, 1 completada' && !r.allDone.big)) errors.push('all done: '+JSON.stringify(r.allDone));
   await page.screenshot({path:'30-alldone.png'});
-  // 5) Shake toggle (Chromium: no requestPermission -> enables)
+  // 5) v0.42.1: shake to undo is gone (Enric, 29 November)
   await page.click('#tabbar [data-tab=ajustes]'); await page.waitForTimeout(200);
-  await page.evaluate(()=>{ DeviceMotionEvent.requestPermission=()=>Promise.resolve('granted'); document.querySelector('.screen.root[data-root=ajustes] [data-act=shakeToggle]').scrollIntoView({block:'center'}); }); await page.waitForTimeout(100); await page.click('.screen.root[data-root=ajustes] [data-act=shakeToggle]'); await page.waitForTimeout(400);
-  r.shake = await page.evaluate(()=>({on:DB.settings.shakeUndo, armed:shakeArmed, sw:document.querySelector('.screen.root[data-root=ajustes] .switch').classList.contains('on')}));
-  // Simulate a shake while a toast with undo is showing
-  await page.evaluate(()=>{ toast('prueba', ()=>{ window.__undone=true; }); onMotion({accelerationIncludingGravity:{x:0,y:0,z:9.8}}); onMotion({accelerationIncludingGravity:{x:25,y:20,z:9.8}}); }); await page.waitForTimeout(200);
-  r.shakeUndid = await page.evaluate(()=>window.__undone===true);
+  r.noShake = await page.evaluate(()=>!document.querySelector('[data-act=shakeToggle]') && typeof toggleShake==='undefined' && typeof onMotion==='undefined');
+  if(!r.noShake) errors.push('shake to undo still there');
   // 6) Backup now + restore
   await openSetting(page, 'datos'); await page.evaluate(()=>document.querySelector('.screen.settings [data-act=backupNow]').scrollIntoView({block:'center'})); await page.click('.screen.settings [data-act=backupNow]'); await page.waitForTimeout(600);
   const before = await page.evaluate(()=>DB.tasks.length);

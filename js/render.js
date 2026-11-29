@@ -561,8 +561,8 @@ function viewSomeday(){ if(UI.select&&UI.select.scope==='project') return select
   return '<header class="nav"><div class="nav-row"><button class="back" data-act="back">'+I.back+'Atrás</button><div class="nav-title">Algún día</div><span class="action"></span></div></header><div class="scroll">'+somedayListHTML()+'</div>'; }
 
 /* ---------- Settings view ---------- */
-/* v0.37.4 (decision 84, lote C, U6): on the iPhone Ajustes is an index of a few cells that open subscreens (push('settings', key)); the theme,
-   the shake gesture and the version stay on it. The desktop keeps the whole page. Each section is built by the same code as before, so the
+/* v0.37.4 (decision 84, lote C, U6): on the iPhone Ajustes is an index of a few cells that open subscreens (push('settings', key)); the theme
+   and the version stay on it (shake to undo is gone, v0.42.1). The desktop keeps the whole page. Each section is built by the same code as before, so the
    subscreens hold exactly what the page held: nothing is removed. SET_SUBS: the subscreens, their titles and the sections they show */
 const SET_SUBS={cuenta:'Cuenta y sincronización', equipo:'Equipo', espacios:'Espacios y horas', contactos:'Contactos', datos:'Datos y copias', registro:'Registro', archivados:'Proyectos archivados'};
 function setSections(dev){ const th=DB.settings.theme||'auto';
@@ -581,8 +581,6 @@ function setSections(dev){ const th=DB.settings.theme||'auto';
      '<div class="footnote">Una copia automática al día en '+dev+'; se conservan las últimas siete. '+(UI.wide?'Haz clic en una para restaurarla; con el botón derecho, o la papelera, se borra.':'Toca una para restaurarla; desliza a la izquierda para borrarla.')+'</div>'+
      (demoCount()?'<div class="group-title">Datos de prueba</div><div class="group"><button class="cell" data-act="demoClear"><span class="lbl" style="color:var(--red)">Eliminar datos de prueba</span><span class="val">'+demoCount()+'</span></button></div>'+
      '<div class="footnote">Se eliminan sin tocar tus datos.</div>':''), // generating them is no longer offered (generateDemo stays for tests); leftovers can still go
-   gestos: ()=>UI.wide?'':'<div class="group-title">Gestos</div><div class="group"><button class="cell" data-act="shakeToggle"><span class="lbl">Agitar para deshacer</span><span class="switch'+(DB.settings.shakeUndo?' on':'')+'"></span></button></div>'+
-     '<div class="footnote">Agita el iPhone mientras se ve el aviso para deshacer la última acción. Pide permiso de movimiento una vez.</div>', // shaking is an iPhone gesture
    registro: ()=>'<div class="group-title">Registro</div><div class="group"><button class="cell" data-act="log"><span class="lbl">Ver registro</span><span class="val">'+LOG.length+' entradas</span></button><button class="cell" data-act="logCopy"><span class="lbl">Copiar registro</span></button>'+(LOG.length?'<button class="cell" data-act="logClear"><span class="lbl" style="color:var(--red)">Borrar registro</span></button>':'')+'</div>'+
      '<div class="footnote">Cópialo y pégalo en el chat para depurar. Después puedes borrarlo para empezar de cero.</div>',
    aspecto: ()=>'<div class="group-title">Aspecto</div><div class="group"><div class="cell"><span class="lbl">Tema</span></div><div style="padding:0 16px 12px"><div class="seg" style="margin:0"><button data-theme="auto" class="'+(th==='auto'?'on':'')+'">Automático</button><button data-theme="light" class="'+(th==='light'?'on':'')+'">Claro</button><button data-theme="dark" class="'+(th==='dark'?'on':'')+'">Oscuro</button></div></div>'+
@@ -591,7 +589,7 @@ function setSections(dev){ const th=DB.settings.theme||'auto';
    version: ()=>'<div class="group-title">Versión</div><div class="group">'+(pendingSW?'<button class="cell link" data-act="update"><span class="lbl">Nueva versión disponible</span><span class="val">Actualizar</span></button>':'')+
      '<button class="cell" data-act="news"><span class="lbl">Novedades</span><span class="val">v'+APP_VERSION+'</span>'+I.chev.replace('<svg','<svg class="chev"')+'</button></div>'+ // decision 64
      '<div class="footnote">Tareas v'+APP_VERSION+'. Datos guardados en el dispositivo.</div>' }; }
-const SET_ORDER=['cuenta','equipo','espacios','contactos','datos','gestos','registro','aspecto','archivados','version']; // the desktop page, in the order it always had
+const SET_ORDER=['cuenta','equipo','espacios','contactos','datos','registro','aspecto','archivados','version']; // the desktop page, in the order it always had
 // The index cell of a subscreen: its title and a short value (the sync line says when something needs attention)
 const SET_LABEL={cuenta:'Cuenta'}; // the index cell, shorter than the subscreen's title
 function setCellHTML(k, val, warn){ return '<button class="cell" data-settings="'+k+'"><span class="lbl">'+(SET_LABEL[k]||SET_SUBS[k])+'</span>'+(val?'<span class="val'+(warn?' warn':'')+'">'+esc(val)+'</span>':'')+I.chev.replace('<svg','<svg class="chev"')+'</button>'; }
@@ -607,7 +605,7 @@ function viewAjustes(sub){
    '<div class="group">'+setCellHTML('cuenta', acct, warn)+team+'</div>'+
    '<div class="group">'+setCellHTML('espacios', DB.spaces.length+(DB.spaces.length===1?' espacio':' espacios'))+setCellHTML('contactos', String((DB.contacts||[]).length||''))+setCellHTML('archivados', nArch?String(nArch):'')+'</div>'+
    '<div class="group">'+setCellHTML('datos', BACKUPS.length?BACKUPS.length+(BACKUPS.length===1?' copia':' copias'):'')+setCellHTML('registro', LOG.length+' entradas')+'</div>'+
-   S.aspecto()+S.gestos()+S.version()+'</div>';
+   S.aspecto()+S.version()+'</div>';
 }
 
 /* ---------- Detail view ---------- */

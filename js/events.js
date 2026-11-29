@@ -150,7 +150,6 @@ function onClick(e){
     case 'export': exportJSON(); break;
     case 'backupNow': dailyBackup(true); toast('Creando copia'); break;
     case 'backupsClear': deleteAllBackups(); break;
-    case 'shakeToggle': toggleShake(); break;
     case 'einkToggle': DB.settings.eink=!einkOn(); save(); applyTheme(); log('info', einkOn()?'Pantalla de tinta electrónica':'Pantalla normal'); render(); break;
     case 'import': importSheet(); break;
     case 'exportFile': exportFile(); break;

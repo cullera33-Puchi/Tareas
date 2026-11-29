@@ -1,5 +1,5 @@
 // v0.37.4 (decision 84, lote C, U6): on the iPhone Ajustes is an index; its sections live in subscreens (push('settings', key)), the
-// theme, the shake gesture and the version stay on the index. openSetting(page, what) shows Ajustes and, on the iPhone, the subscreen
+// theme and the version stay on the index. openSetting(page, what) shows Ajustes and, on the iPhone, the subscreen
 // that holds `what` (a key of SET_SUBS, or a selector found in one of them), as a tap on its index cell does. On the desktop it shows the
 // whole page. It resolves to the selector of the screen that shows it, to prefix the test's own selectors.
 const ROOT = '.screen.root[data-root=ajustes]', SUB = '.screen.pushed-screen.settings';

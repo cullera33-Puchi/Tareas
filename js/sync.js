@@ -226,18 +226,23 @@ function supabaseRemote(cfg){
 
 /* ---------- Merge ---------- */
 // The initial spaces get a real id: the server's space with the same name (accents and case ignored) or a new one.
-// pool: the server's spaces on a first connection; otherwise the local ones that already have a real id (a restored old copy)
-function syncRemapSpaces(W, pool){ const out=[], used=new Set();
-  INITIAL_SPACES.forEach(old=>{ const sp=W.spaces.find(s=>s.id===old); if(!sp) return;
-    const match=(pool||W.spaces.filter(s=>!INITIAL_SPACES.includes(s.id))).find(r=>!used.has(r.id) && norm(r.name).trim()===norm(sp.name).trim());
-    const nid=match?match.id:uid(); used.add(nid);
+// pool: the server's spaces on a first connection; otherwise the local ones that already have a real id (a restored old copy).
+// On a first connection, an initial space with no namesake takes the server's space in the same place (by order) that no other took:
+// a new device of an account whose Trabajo is called Deloitte opens on Deloitte, instead of a new empty Trabajo (Enric, 29 November)
+function syncRemapSpaces(W, pool){ const out=[], used=new Set(), mine=W.spaces.filter(s=>INITIAL_SPACES.includes(s.id));
+  const cands=(pool||W.spaces.filter(s=>!INITIAL_SPACES.includes(s.id))).slice().sort((a,b)=>(+a.order||0)-(+b.order||0)||String(a.created||'').localeCompare(String(b.created||'')));
+  const pick=new Map(); mine.forEach(sp=>{ const m=cands.find(r=>!used.has(r.id) && norm(r.name).trim()===norm(sp.name).trim()); if(m){ pick.set(sp, m); used.add(m.id); } });
+  if(pool) mine.slice().sort((a,b)=>(+a.order||0)-(+b.order||0)).forEach(sp=>{ if(pick.has(sp)) return; const m=cands.find(r=>!used.has(r.id)); if(m){ pick.set(sp, m); used.add(m.id); sp.byPlace=true; } });
+  mine.forEach(sp=>{ const old=sp.id, match=pick.get(sp)||null, byPlace=!!sp.byPlace; delete sp.byPlace;
+    const nid=match?match.id:uid();
     if(match && W.spaces.some(s=>s!==sp && s.id===nid)) W.spaces.splice(W.spaces.indexOf(sp),1); // already here: the copy goes
     else if(match) Object.assign(sp, match); // the server's space as it is there: same id, name and order
     else { sp.id=nid; if(!sp.modified) sp.modified=sp.created||new Date().toISOString(); }
     W.projects.forEach(p=>{ if(p.spaceId===old) p.spaceId=nid; }); W.tasks.forEach(x=>{ if(x.spaceId===old) x.spaceId=nid; });
     if(W.settings && W.settings.activeSpace===old) W.settings.activeSpace=nid;
     ['workWeek','dayHours'].forEach(k=>{ if(W.settings && W.settings[k] && old in W.settings[k]){ const w=Object.assign({}, W.settings[k]); w[nid]=w[old]; delete w[old]; W.settings[k]=w; } }); // decisions 35 and 60a: the space's calendar option and working hours follow its new id
-    out.push({from:old, to:nid, name:sp.name, found:!!match}); });
+    if(byPlace && old==='trabajo' && W.settings && !(W.settings.workWeek && nid in W.settings.workWeek)) W.settings.workWeek=Object.assign({}, W.settings.workWeek, {[nid]:true}); // Trabajo's Monday to Friday goes with it (decision 35)
+    out.push({from:old, to:nid, name:sp.name, found:!!match, byPlace}); });
   return out; }
 // Server rows into the working copy W, newest modified first; st.known learns what the server holds. Returns what changed here
 function syncMerge(W, st, table, rows, stats){

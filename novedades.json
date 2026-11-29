@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.41.1",
+    "date": "2026-11-29",
+    "items": [
+      "Nota a mano: las herramientas pasan a una columna a la izquierda y la hoja ocupa casi toda la pantalla.",
+      "Escribir con el lápiz responde antes: el trazo se pinta en cuanto llega el lápiz, sin esperar al siguiente refresco.",
+      "Un dispositivo nuevo abre tus espacios de siempre aunque se llamen distinto de Trabajo y Personal, en lugar de crear uno vacío."
+    ]
+  },
+  {
     "version": "0.41.0",
     "date": "2026-11-29",
     "items": [

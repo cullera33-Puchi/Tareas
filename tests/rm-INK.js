@@ -51,9 +51,9 @@ const inkAt = (page, x, y) => ev(page, ([x, y])=>{ const cv=document.querySelect
     await page.tap('.pushed-screen [data-act=attInk]'); await settle(page);
     await stroke(page, 'mouse', [[50,50],[90,90]], 7);
     await ev(page, ()=>document.querySelector('#ink [data-ink=cancel]').click());
-    x = await ev(page, ()=>({open:INK.on, label:document.querySelector('#ink [data-ink=cancel]').textContent}));
+    x = await ev(page, ()=>({open:INK.on, armed:document.querySelector('#ink [data-ink=cancel]').classList.contains('armed'), tip:document.querySelector('#ink .ink-tip').hidden?'':document.querySelector('#ink .ink-tip').textContent}));
     await ev(page, ()=>document.querySelector('#ink [data-ink=cancel]').click());
-    check('ink_cancel_asks', x.open && x.label==='¿Descartar?' && await ev(page, ()=>!INK.on&&!document.querySelector('#ink')&&DB.attachments.length===1), x);
+    check('ink_cancel_asks', x.open && x.armed && x.tip==='Toca otra vez para descartar' && await ev(page, ()=>!INK.on&&!document.querySelector('#ink')&&DB.attachments.length===1), x);
     /* 2b. Tools and colours, the page opened again to go on writing, the Goma */
     const pageOf = id => ev(page, async id=>{ const a=DB.attachments.find(o=>o.taskId===id&&isInk(o)); if(!a) return null; const f=await attFile(a); const s=f&&inkParse(await f.text()); return {id:a.id, created:a.created, s:s&&s.map(o=>o.t+' '+o.c), n:DB.attachments.filter(o=>o.taskId===id).length}; }, id);
     const p0 = await pageOf('t1');

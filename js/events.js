@@ -144,12 +144,14 @@ function onClick(e){
     case 'toggleWaiting': UI.waitOpen=!UI.waitOpen; render(); break;
     case 'pickRepeat': if(detailId) repeatMenu(detailId, UI.wide?act:act.querySelector('.val')||act); break; // decision 38
     case 'focus': if(detailId) toggleFocus(detailId); break; // decision 39: the star of the detail and of the inspector
+    case 'attInk': if(detailId) inkSheet(detailId); break; // Enric, 29 November: written with the pen (js/ink.js)
     case 'attPhoto': if(detailId) pickPhotos(detailId); break; // decision 29: inside the tap, so iOS offers the camera or the library
     case 'attAudio': if(detailId) recordSheet(detailId); break;
     case 'export': exportJSON(); break;
     case 'backupNow': dailyBackup(true); toast('Creando copia'); break;
     case 'backupsClear': deleteAllBackups(); break;
     case 'shakeToggle': toggleShake(); break;
+    case 'einkToggle': DB.settings.eink=!einkOn(); save(); applyTheme(); log('info', einkOn()?'Pantalla de tinta electrónica':'Pantalla normal'); render(); break;
     case 'import': importSheet(); break;
     case 'exportFile': exportFile(); break;
     case 'importFile': pickImportFile(); break;

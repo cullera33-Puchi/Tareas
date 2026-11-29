@@ -1,5 +1,15 @@
 # Registro de cambios
 
+## v0.41.0. Lápiz y tinta electrónica (29 de noviembre de 2026)
+
+Pedido por Enric para su Boox Note Air4 C (Android, tinta electrónica en color), con las cuatro opciones propuestas.
+
+- Nota a mano: botón «Nota a mano» en los adjuntos de una tarea (iPhone y escritorio). Hoja en blanco a pantalla completa con negro, azul y rojo, Deshacer el último trazo, Borrar y Guardar; el grosor sigue la presión. En cuanto el lápiz toca la hoja, los dedos dejan de pintar (la palma apoyada no marca); sin lápiz escribe el dedo o el ratón. Cancelar con algo escrito pide confirmación en la propia barra. Se guarda como una foto más de la tarea (recortada a lo escrito, hasta 2.048 px), cifrada y sincronizada como cualquier adjunto: sin cambios en el modelo de datos. Lienzo con `desynchronized` y eventos agrupados (`getCoalescedEvents`) para reducir el retraso. Código en `js/ink.js` (`inkSheet`, `inkFile`).
+- Recibir desde otras apps (solo Android): `share_target` en `manifest.webmanifest`. El service worker guarda lo recibido en IndexedDB (`tareas-share`) y abre la app con `?shared=<id>`; la hoja «Nota recibida» crea una tarea con las imágenes (la primera línea del texto como título y el resto en las notas) o las añade a una tarea abierta, con buscador. Un PDF se rechaza con el aviso de compartirlo como imagen. Código en `js/ink.js` (`shareInbound`) y `sw.js`.
+- Pantalla de tinta electrónica: Ajustes, Aspecto, interruptor del dispositivo (`settings.eink`, se conserva al cambiar de cuenta). Fuerza el tema claro, quita animaciones, transiciones y desenfoques (`RM` cuenta como «Reducir movimiento»), oscurece grises y separadores y quita transparencias.
+- Escritura a mano con el teclado de Google: no necesita cambios en la app.
+- Prueba nueva `rm-INK` (tinta electrónica, nota a mano con lápiz y palma, y lo compartido a través del service worker real).
+
 ## v0.40.4. Cerrar el día un viernes y sin celda de Planificar (27 de noviembre de 2026)
 
 Pedido por Enric el 27 de noviembre.

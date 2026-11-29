@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.41.0",
+    "date": "2026-11-29",
+    "items": [
+      "Nota a mano: en los adjuntos de una tarea, escribe con el lápiz en una hoja en blanco y se guarda como foto de la tarea. Con el lápiz, la palma no pinta.",
+      "Desde Boox Notes (o la galería), Compartir, Tareas: la página llega como tarea nueva o se añade a la tarea que elijas. Solo en Android; comparte la página como imagen.",
+      "Ajustes, Aspecto: «Pantalla de tinta electrónica», sin animaciones ni transparencias y con más contraste. Solo en ese dispositivo.",
+      "En la Boox, la escritura a mano del teclado de Google convierte lo que escribes con el lápiz en texto en cualquier campo."
+    ]
+  },
+  {
     "version": "0.40.4",
     "date": "2026-11-27",
     "items": [

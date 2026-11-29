@@ -197,7 +197,8 @@ function attGroupHTML(x){ const ps=attOf(x.id,'photo'), as=attOf(x.id,'audio'), 
     '<span class="au-t"><span class="au-cur">0:00</span> de '+fmtDur(a.durationMs)+'</span></div><div class="au-bar" data-aact="seek"><i></i></div></div></div></div>';
   return '<div class="group-title">Adjuntos</div><div class="group att-group">'+(ps.length?'<div class="att-grid">'+ps.map(tile).join('')+'</div>':'')+as.map(row).join('')+
     '<button class="cell link" data-act="attPhoto"'+(UI.wide?' title="También puedes arrastrar fotos aquí"':'')+'>'+I.photo+'<span class="lbl">Añadir foto</span></button>'+
-    '<button class="cell link" data-act="attAudio">'+I.wave+'<span class="lbl">Nota de voz</span></button></div>'+(note?'<div class="footnote att-note">'+note+'</div>':''); }
+    '<button class="cell link" data-act="attAudio">'+I.wave+'<span class="lbl">Nota de voz</span></button>'+
+    '<button class="cell link" data-act="attInk">'+INKI.pen+'<span class="lbl">Nota a mano</span></button></div>'+(note?'<div class="footnote att-note">'+note+'</div>':''); }
 // After a draw: the thumbnails not in memory yet come from the device (or are downloaded); the audio rows show the one playing
 function attHydrate(root){ if(!root) return;
   root.querySelectorAll('img[data-att-img]:not([src])').forEach(img=>{ const a=att(img.dataset.attImg); if(!a) return;

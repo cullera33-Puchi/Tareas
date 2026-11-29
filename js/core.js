@@ -2,7 +2,7 @@
 /* Tareas. Core: version, log, utilities, data (DB in localStorage), UI state, Deshacer toast and the task actions.
    A classic script: index.html loads every file of js/ in order and they share their global names. Only declarations and
    listeners run at load; the start itself (first screen, timers, sync, service worker) is in boot.js, the last file. */
-const APP_VERSION = '0.40.4';
+const APP_VERSION = '0.41.0';
 let pendingSW = null; // service worker installed and waiting to take over
 let updateRequested = false; // the user asked for the waiting worker to take over
 
@@ -265,7 +265,11 @@ function save(){
 DB = load();
 let SY=null; // sync state (block 8), set up by the SYNC block below; null while the app is local only
 try{ navigator.storage && navigator.storage.persist && navigator.storage.persist(); }catch(e){}
-function applyTheme(){ const t=DB.settings.theme||'auto'; if(t==='auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme',t);
+/* Enric, 29 November (Boox Note Air4 C): «Pantalla de tinta electrónica», a setting of this device. Light colours always, no animations,
+   no translucency, darker greys and lines: an e-ink screen leaves a trace of every movement and loses pale tones */
+const einkOn = () => !!(DB&&DB.settings&&DB.settings.eink);
+function applyTheme(){ const ek=einkOn(), t=ek?'light':(DB.settings.theme||'auto'); document.documentElement.classList.toggle('eink', ek);
+  if(t==='auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme',t);
   // Browser and status bar tint: a chosen theme overrides both metas; in auto each one keeps its media query
   document.querySelectorAll('meta[name="theme-color"]').forEach(m=>{ m.content = t==='dark'?'#161618':t==='light'?'#F9F9F9':(m.media?'#161618':'#F9F9F9'); }); }
 applyTheme();

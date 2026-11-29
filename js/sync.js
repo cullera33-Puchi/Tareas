@@ -609,7 +609,7 @@ async function syncSwitchAccount(force){ if(!syncOtherOwner()||SY.switching) ret
   const prevSync=localStorage.getItem(SYNC_KEY);
   // the account's sync state starts empty, as a first connection that has nothing to merge (and needs no backup: the device will be empty)
   if(!syncWrite({user:{id:user.id, email:user.email||''}, firstFor:user.id, known:{}, cursor:{}, del:{}})){ fail('No se pudo cambiar de cuenta. No se ha cambiado nada'); return; }
-  const keep={}, s=DB.settings||{}; ['theme','tipsSeen','shakeUndo','colWidths','paneWidth','hap','weekMode','weekTray','calMode','pitFold'].forEach(k=>{ if(k in s) keep[k]=s[k]; });
+  const keep={}, s=DB.settings||{}; ['theme','eink','tipsSeen','shakeUndo','colWidths','paneWidth','hap','weekMode','weekTray','calMode','pitFold'].forEach(k=>{ if(k in s) keep[k]=s[k]; });
   const fresh=blank(); Object.assign(fresh.settings, keep);
   try{ localStorage.setItem(KEY, JSON.stringify(fresh)); }
   catch(e){ // the data stay the old account's: so does its sync state (or one that only knows the owner: its next pass then only sends)

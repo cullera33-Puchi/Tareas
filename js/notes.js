@@ -174,7 +174,7 @@ function noteStep(dir){ const its=[...document.querySelectorAll('#desk .nlist [d
 // Eliminar, with Deshacer. From the note's own screen (iPhone) the screen goes back first; on the desktop the next note of the list opens
 function deleteNote(id){ const i=DB.projectNotes.findIndex(n=>n&&n.id===id); if(i<0) return; flushEdits();
   let next=null; if(UI.wide&&UI.noteOpen===id){ const its=[...document.querySelectorAll('#desk .nlist [data-pn]')].map(e=>e.dataset.pn), k=its.indexOf(id); next=its[k+1]||its[k-1]||null; }
-  const [n]=DB.projectNotes.splice(i,1), pages=cutAttachments(new Set([id])); if(UI.noteEdit===id) UI.noteEdit=null; // its handwritten pages go with it and come back with Deshacer if(UI.noteOpen===id) UI.noteOpen=next; save(); haptic(14); log('info','Nota de proyecto eliminada');
+  const [n]=DB.projectNotes.splice(i,1), pages=cutAttachments(new Set([id])); if(UI.noteEdit===id) UI.noteEdit=null; if(UI.noteOpen===id) UI.noteOpen=next; save(); haptic(14); log('info','Nota de proyecto eliminada'); // its pages go with it and come back with Deshacer
   const top=!UI.wide&&UI.stack[UI.stack.length-1]; if(top&&top.kind==='note'&&top.id===id) pop(); else render();
   if(noteEmpty(n)&&!pages.length) return; // nothing written: nothing to give back
   toast('Nota eliminada', ()=>{ if(!noteRec(n.id)) DB.projectNotes.push(n); putAttachments(pages); if(UI.wide&&deskNotesOn()) UI.noteOpen=n.id; save(); }); }

@@ -154,7 +154,7 @@ function attRefresh(taskId){ const x=task(taskId); if(!x) return;
     if(!UI.wide) nb.querySelectorAll('.vn[data-au]').forEach(bindVnGestures); attHydrate(nb); }); }
 const attWrapHTML = x => '<div class="att-wrap" data-att-task="'+esc(x.id)+'">'+attGroupHTML(x)+'</div>';
 function deleteAttachment(id){ const i=DB.attachments.findIndex(a=>a.id===id); if(i<0) return; const [a]=DB.attachments.splice(i,1);
-  if(AP.id===id) apStop(); if(task(a.taskId)) updTask(a.taskId,{}); else { const n=noteRec(a.taskId); if(n) n.modified=new Date().toISOString(); save(); } // a page of a project note makes the note newer (js/ink.js) haptic(14); attPaint(a.taskId);
+  if(AP.id===id) apStop(); if(task(a.taskId)) updTask(a.taskId,{}); else { const n=noteRec(a.taskId); if(n) n.modified=new Date().toISOString(); save(); } haptic(14); attPaint(a.taskId); // a page of a project note makes the note newer (js/ink.js)
   log('info', a.kind==='photo'?'Foto eliminada':'Audio eliminado');
   toast(a.kind==='photo'?'Foto eliminada':'Nota de voz eliminada', ()=>{ if(!DB.attachments.some(x=>x.id===a.id)) DB.attachments.push(a); save(); attPaint(a.taskId); }); }
 // A task's attachments leave with it and come back with its Deshacer (deleteTask, the bulk and review deletions, a space)

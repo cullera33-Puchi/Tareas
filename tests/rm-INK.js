@@ -77,10 +77,10 @@ const PDF = pdfBytes();
     check('acta_lines', x[0].title==='Enviar la propuesta revisada' && x[0].who==='Jorge' && x[0].date && x[1].title==='Revisar el SII (urgente)' && !x[1].who, x);
     // Deleting the note takes its pages; Deshacer brings them back
     await ev(page, id=>deleteNote(id), nid); await settle(page);
-    x = {gone:await ev(page, id=>!noteRec(id)&&!DB.attachments.some(a=>a.taskId===id), nid)};
+    x = {gone:await ev(page, id=>!noteRec(id)&&!DB.attachments.some(a=>a.taskId===id), nid), saved:await ev(page, id=>{ const d=JSON.parse(localStorage.getItem('tareas-v1')); return !d.projectNotes.some(n=>n.id===id)&&!d.attachments.some(a=>a.taskId===id); }, nid)}; // v0.42.0: the deletion is saved at once
     await ev(page, ()=>document.querySelector('#toastBtn').click()); await settle(page);
     x.back = await ev(page, id=>!!noteRec(id)&&DB.attachments.filter(a=>a.taskId===id).length===2, nid);
-    check('note_delete_pages', x.gone && x.back, x);
+    check('note_delete_pages', x.gone && x.saved && x.back, x);
     await ev(page, ()=>{ while(UI.stack.length) pop(); switchTab('tareas'); }); await settle(page);
     /* 5. Shared from another app, through the service worker */
     await ev(page, ()=>navigator.serviceWorker.ready.then(()=>true));

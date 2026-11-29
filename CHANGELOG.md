@@ -1,5 +1,13 @@
 # Registro de cambios
 
+## v0.41.1. Nota a mano más grande y más rápida, y espacios en un dispositivo nuevo (29 de noviembre de 2026)
+
+Pedido por Enric tras probar la v0.41.0 en la Boox Note Air4 C.
+
+- Nota a mano: las herramientas, los colores y las acciones van en una columna de iconos a la izquierda (`.ink-rail`), y la hoja ocupa el resto de la pantalla (en la Boox en vertical, de unos 700 a 767 px de ancho). Cancelar y Eliminar se confirman con un segundo toque, con el aviso junto al botón (`.ink-tip`).
+- Menos retraso al escribir: dos lienzos, la hoja (opaca y `desynchronized`) y encima el trazo en curso de las herramientas translúcidas; eventos `pointerrawupdate` donde el navegador los tiene (no esperan al siguiente fotograma) con sus puntos agrupados; la posición del lienzo se lee una vez por trazo; las herramientas opacas pintan cada tramo según llega, sin repintar la hoja al levantar el lápiz; la Goma y el Subrayador agrupan el repintado por fotograma (`inkSegs`, `inkSeeThrough`).
+- Primera conexión de un dispositivo nuevo: un espacio inicial sin otro del mismo nombre en el servidor toma el espacio del servidor que ocupa su lugar (por orden) y que nadie ha tomado, en vez de crear uno nuevo vacío. Así, con Trabajo renombrado (por ejemplo, Deloitte), la tablet abría un «Trabajo» vacío y no se veía nada. «Solo de lunes a viernes» se mantiene en el espacio que toma el lugar de Trabajo (`syncRemapSpaces`). Comprobación `first_by_place` en `rm-S`.
+
 ## v0.41.0. Lápiz y tinta electrónica (29 de noviembre de 2026)
 
 Pedido por Enric para su Boox Note Air4 C (Android, tinta electrónica en color), con las cuatro opciones propuestas.

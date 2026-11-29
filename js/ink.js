@@ -18,6 +18,12 @@ const INKI = { pen:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
   pencil:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3l5 5L9 20H4v-5L16 3z"/><path d="M4 15l5 5" stroke-dasharray="2 2"/></svg>',
   hl:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14l8-8 3 3-8 8-4 1 1-4z"/><path d="M3 21h9" stroke-width="3"/></svg>',
   eraser:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 21h12"/><path d="M4 16l9-9 6 6-6 6H8l-4-3z"/></svg>',
+  close:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>',
+  undo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg>',
+  clear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 10l6 6M15 10l-6 6"/></svg>',
+  page:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5M12 12v6M9 15h6"/></svg>',
+  trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
   claude:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/></svg>' };
 const INK_W=1000, INK_H=1414, INK_MIME='image/svg+xml';
 // The tools: base width in page units, how much pressure changes it, opacity and whether it marks under the ink (the highlighter)
@@ -60,51 +66,73 @@ async function inkOpen(hostId, attId, o){ o=o||{}; if(INK.on||!inkHost(hostId)) 
   let strokes=[]; if(attId){ const a=att(attId); if(!a) return; const f=await attFile(a); if(!f){ toast('La página no está en este dispositivo todavía'); return; }
     strokes=inkParse(await f.text()); if(!strokes){ openViewer(a.taskId, a.id); return; } } // a page without its strokes (another app): shown, not edited
   inkSheet(hostId, attId, strokes, o); }
+// Two canvases: the page (opaque, low latency, what is kept) and above it the stroke being written with a translucent tool (Lápiz, Subrayador),
+// drawn whole each frame so its overlaps do not darken. The opaque tools write straight on the page, segment by segment, as the pen moves.
+// Speed (Enric, 29 November, writing felt slow on the Boox): pointerrawupdate where the browser has it (not tied to the screen's frames),
+// the coalesced points, the canvas position read once per stroke, no full redraw when an opaque stroke ends, and redraws grouped per frame
+function inkSegs(g, s, from, k){ const T=INK_TOOLS[s.t]||INK_TOOLS.pen, p=s.p, n=p.length/3; if(n<2||from>=n) return; from=Math.max(1, from);
+  g.globalAlpha=1; g.globalCompositeOperation='source-over'; g.strokeStyle=s.c; g.lineCap='round'; g.lineJoin='round';
+  if(!T.pr){ g.lineWidth=inkWidth(s,-1)*k; g.beginPath(); g.moveTo(p[(from-1)*3]*k, p[(from-1)*3+1]*k); for(let i=from;i<n;i++) g.lineTo(p[i*3]*k, p[i*3+1]*k); g.stroke(); return; }
+  for(let i=from;i<n;i++){ g.lineWidth=inkWidth(s, p[i*3+2])*k; g.beginPath(); g.moveTo(p[(i-1)*3]*k, p[(i-1)*3+1]*k); g.lineTo(p[i*3]*k, p[i*3+1]*k); g.stroke(); } }
+const inkSeeThrough = s => { const T=INK_TOOLS[s.t]||{}; return !!(T.a||T.under); };
 function inkSheet(hostId, attId, strokes0, o){ o=o||{}; if(INK.on||!inkHost(hostId)) return; if(!teamRoomOk()) return; flushEdits();
   const pref=Object.assign({t:'pen', c:'#000000', h:'#FFE600'}, DB.settings.ink||{}); if(!INK_TOOLS[pref.t]) pref.t='pen';
   const el=document.createElement('div'); el.id='ink'; el.className='ink'; el.setAttribute('role','dialog'); el.setAttribute('aria-label','Nota a mano');
-  const toolBtn=k=>'<button class="ink-t" data-ink-t="'+k+'" aria-label="'+INK_TOOLS[k].l+'" title="'+INK_TOOLS[k].l+'">'+INKI[INK_TOOLS[k].i]+'</button>';
-  el.innerHTML='<div class="ink-bar"><button class="ink-b" data-ink="cancel">Cancelar</button><div class="ink-tools">'+Object.keys(INK_TOOLS).map(toolBtn).join('')+'</div>'+
-    '<button class="ink-b strong" data-ink="save">Guardar</button></div>'+
-    '<div class="ink-bar2"><div class="ink-cols"></div><span class="grow"></span><button class="ink-b" data-ink="undo">Deshacer</button><button class="ink-b" data-ink="clear">Borrar</button>'+
-    '<button class="ink-b" data-ink="page">Página nueva</button>'+(attId?'<button class="ink-b red" data-ink="del">Eliminar</button>':'')+'</div>'+
-    '<div class="ink-pad"><canvas aria-label="Escribe con el lápiz"></canvas><div class="ink-hint">Escribe con el lápiz</div></div>';
+  const btn=(k, l, ic, cls)=>'<button class="ink-r'+(cls?' '+cls:'')+'" data-ink="'+k+'" aria-label="'+l+'" title="'+l+'">'+INKI[ic]+'</button>';
+  const toolBtn=k=>'<button class="ink-r ink-t" data-ink-t="'+k+'" aria-label="'+INK_TOOLS[k].l+'" title="'+INK_TOOLS[k].l+'">'+INKI[INK_TOOLS[k].i]+'</button>';
+  el.innerHTML='<div class="ink-rail">'+btn('cancel','Cancelar','close')+btn('save','Guardar','check','strong')+'<i class="ink-sep"></i>'+
+    Object.keys(INK_TOOLS).map(toolBtn).join('')+'<i class="ink-sep"></i><div class="ink-cols"></div><i class="ink-sep"></i>'+
+    btn('undo','Deshacer','undo')+btn('clear','Borrar la hoja','clear')+btn('page','Página nueva','page')+(attId?btn('del','Eliminar página','trash','red'):'')+'</div>'+
+    '<div class="ink-pad"><canvas class="ink-base" aria-label="Escribe con el lápiz"></canvas><canvas class="ink-live" aria-hidden="true"></canvas><div class="ink-hint">Escribe con el lápiz</div></div>'+
+    '<div class="ink-tip" hidden></div>';
   document.body.appendChild(el); INK.on=true;
-  const pad=el.querySelector('.ink-pad'), cv=el.querySelector('canvas'), hint=el.querySelector('.ink-hint');
-  const st={strokes:(strokes0||[]).slice(), hist:[], cur:null, tool:pref.t, color:pref.c, hcolor:pref.h, pen:false, k:1, ox:0, oy:0, dpr:Math.min(window.devicePixelRatio||1, 3), armed:null, saving:false, dirty:false};
-  let ctx=null; try{ ctx=cv.getContext('2d', {desynchronized:true}); }catch(e){} if(!ctx) ctx=cv.getContext('2d'); // desynchronized: less delay under the pen
-  const paint=()=>{ const sel=(o,k)=>el.querySelectorAll(o).forEach(b=>b.classList.toggle('on', b.dataset[k]===(k==='inkT'?st.tool:st.tool==='hl'?st.hcolor:st.color)));
+  const pad=el.querySelector('.ink-pad'), cv=el.querySelector('.ink-base'), lv=el.querySelector('.ink-live'), hint=el.querySelector('.ink-hint'), tip=el.querySelector('.ink-tip');
+  const st={strokes:(strokes0||[]).slice(), hist:[], cur:null, tool:pref.t, color:pref.c, hcolor:pref.h, pen:false, k:1, dpr:Math.min(window.devicePixelRatio||1, 3), armed:null, saving:false, dirty:false, R:null, raf:0, full:false, over:false};
+  let g=null; try{ g=cv.getContext('2d', {desynchronized:true, alpha:false}); }catch(e){} if(!g) g=cv.getContext('2d'); // desynchronized and opaque: the shortest way to the screen
+  const lg=lv.getContext('2d'), K=()=>st.k*st.dpr;
+  const paint=()=>{ const sel=(q,k)=>el.querySelectorAll(q).forEach(b=>b.classList.toggle('on', b.dataset[k]===(k==='inkT'?st.tool:st.tool==='hl'?st.hcolor:st.color)));
     const pal=st.tool==='hl'?INK_HL:INK_INK; el.querySelector('.ink-cols').innerHTML=st.tool==='eraser'?'':pal.map(c=>'<button class="ink-c" data-ink-c="'+c[0]+'" aria-label="'+c[1]+'" title="'+c[1]+'" style="--c:'+c[0]+'"></button>').join('');
     sel('.ink-t','inkT'); sel('.ink-c','inkC'); };
-  const size=()=>{ const r=pad.getBoundingClientRect(), W=Math.max(1, r.width-16), H=Math.max(1, r.height-16); st.k=Math.min(W/INK_W, H/INK_H);
-    const w=Math.round(INK_W*st.k), h=Math.round(INK_H*st.k); st.ox=0; st.oy=0; cv.width=Math.round(w*st.dpr); cv.height=Math.round(h*st.dpr); cv.style.width=w+'px'; cv.style.height=h+'px';
-    cv.style.left=Math.round((r.width-w)/2)+'px'; cv.style.top=Math.round((r.height-h)/2)+'px'; redraw(); };
-  function redraw(){ ctx.setTransform(1,0,0,1,0,0); ctx.fillStyle='#FFFFFF'; ctx.fillRect(0,0,cv.width,cv.height); const k=st.k*st.dpr;
-    st.strokes.filter(s=>INK_TOOLS[s.t].under).forEach(s=>inkDraw(ctx, s, k, 0, 0)); st.strokes.filter(s=>!INK_TOOLS[s.t].under).forEach(s=>inkDraw(ctx, s, k, 0, 0));
+  const size=()=>{ const r=pad.getBoundingClientRect(), W=Math.max(1, r.width-8), H=Math.max(1, r.height-8); st.k=Math.min(W/INK_W, H/INK_H);
+    const w=Math.round(INK_W*st.k), h=Math.round(INK_H*st.k), x=Math.round((r.width-w)/2)+'px', y=Math.round((r.height-h)/2)+'px';
+    [cv, lv].forEach(c=>{ c.width=Math.round(w*st.dpr); c.height=Math.round(h*st.dpr); c.style.width=w+'px'; c.style.height=h+'px'; c.style.left=x; c.style.top=y; }); redraw(); };
+  function redraw(){ st.full=false; g.setTransform(1,0,0,1,0,0); g.globalAlpha=1; g.globalCompositeOperation='source-over'; g.fillStyle='#FFFFFF'; g.fillRect(0,0,cv.width,cv.height); const k=K();
+    st.strokes.filter(s=>INK_TOOLS[s.t].under).forEach(s=>inkDraw(g, s, k, 0, 0)); st.strokes.filter(s=>!INK_TOOLS[s.t].under).forEach(s=>inkDraw(g, s, k, 0, 0));
     hint.hidden=st.strokes.length>0||!!st.cur; }
-  const at=e=>{ const r=cv.getBoundingClientRect(); return [(e.clientX-r.left)/st.k, (e.clientY-r.top)/st.k, e.pointerType==='pen'||(e.pressure>0&&e.pressure!==0.5)?e.pressure:-1]; };
+  const overlay=()=>{ st.over=false; lg.clearRect(0,0,lv.width,lv.height); const c=st.cur; if(c&&c.s) inkDraw(lg, c.s, K(), 0, 0); };
+  const frame=()=>{ st.raf=0; if(st.full) redraw(); if(st.over) overlay(); };
+  const later=what=>{ st[what]=true; if(!st.raf) st.raf=requestAnimationFrame(frame); };
+  const flush=()=>{ if(st.raf){ cancelAnimationFrame(st.raf); st.raf=0; } if(st.full) redraw(); if(st.over) overlay(); };
+  const at=e=>{ const R=st.R; return [(e.clientX-R.left)/st.k, (e.clientY-R.top)/st.k, e.pointerType==='pen'||(e.pressure>0&&e.pressure!==0.5)?e.pressure:-1]; };
   const accept=e=>{ if(e.pointerType==='pen'){ st.pen=true; return true; } return !st.pen; }; // a pen seen: the palm and the fingers no longer write
   const erasing=e=>st.tool==='eraser'||e.button===5||(e.buttons&32); // the Goma, or the eraser end of the pen
   const snap=()=>{ st.hist.push(st.strokes.slice()); if(st.hist.length>200) st.hist.shift(); st.dirty=true; };
   const eraseAt=pt=>{ const r=14; const near=(ax,ay,bx,by)=>{ const vx=bx-ax, vy=by-ay, l=vx*vx+vy*vy, t=l?Math.max(0, Math.min(1, ((pt[0]-ax)*vx+(pt[1]-ay)*vy)/l)):0, dx=ax+t*vx-pt[0], dy=ay+t*vy-pt[1]; return dx*dx+dy*dy; };
     const hit=s=>{ const w=inkWidth(s,-1)/2+r, p=s.p; if(p.length===3) return near(p[0],p[1],p[0],p[1])<=w*w; for(let i=3;i<p.length;i+=3) if(near(p[i-3],p[i-2],p[i],p[i+1])<=w*w) return true; return false; }; // along the line, not only at its points
-    const keep=st.strokes.filter(s=>!hit(s)); if(keep.length!==st.strokes.length){ if(!st.cur.erased){ snap(); st.cur.erased=true; } st.strokes=keep; redraw(); } };
-  cv.addEventListener('pointerdown', e=>{ if(!accept(e)||(e.button>0&&e.button!==5)) return; e.preventDefault(); try{ cv.setPointerCapture(e.pointerId); }catch(_){} disarm();
-    const pt=at(e); if(erasing(e)){ st.cur={erase:true, id:e.pointerId}; eraseAt(pt); return; }
-    const c=st.tool==='hl'?st.hcolor:st.color; st.cur={s:{t:st.tool, c, p:pt.slice()}, id:e.pointerId}; hint.hidden=true;
-    inkDraw(ctx, st.cur.s, st.k*st.dpr, 0, 0); }); // every tool shows under the pen; once lifted the page is drawn again (the highlighter goes under the ink)
-  cv.addEventListener('pointermove', e=>{ const c=st.cur; if(!c||e.pointerId!==c.id) return; e.preventDefault();
-    const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e]; (evs.length?evs:[e]).forEach(ev=>{ const pt=at(ev); if(c.erase){ eraseAt(pt); return; }
-      const p=c.s.p, n=p.length; if(Math.abs(pt[0]-p[n-3])+Math.abs(pt[1]-p[n-2])<0.8) return; p.push(pt[0], pt[1], pt[2]);
-      inkDraw(ctx, {t:c.s.t, c:c.s.c, p:p.slice(n-3)}, st.k*st.dpr, 0, 0); }); });
-  const end=e=>{ const c=st.cur; if(!c||e.pointerId!==c.id) return; st.cur=null; if(c.erase) return; snap(); st.strokes.push(c.s); redraw(); }; // the highlighter shows once lifted, under the ink
-  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
-  ['touchstart','touchmove'].forEach(t=>cv.addEventListener(t, e=>e.preventDefault(), {passive:false})); // the page never scrolls nor zooms under the pen
-  const disarm=()=>{ if(!st.armed) return; const b=el.querySelector('[data-ink="'+st.armed+'"]'); if(b){ b.textContent=st.armed==='cancel'?'Cancelar':'Eliminar'; b.classList.toggle('red', st.armed==='del'); } st.armed=null; };
-  const arm=(k, label)=>{ disarm(); st.armed=k; const b=el.querySelector('[data-ink="'+k+'"]'); if(b){ b.textContent=label; b.classList.add('red'); } };
-  const close=()=>{ INK.on=false; window.removeEventListener('resize', size); document.removeEventListener('keydown', key, true); el.remove(); };
+    const keep=st.strokes.filter(s=>!hit(s)); if(keep.length!==st.strokes.length){ if(!st.cur.erased){ snap(); st.cur.erased=true; } st.strokes=keep; later('full'); } };
+  pad.addEventListener('pointerdown', e=>{ if(e.target!==cv&&e.target!==lv) return; if(!accept(e)||(e.button>0&&e.button!==5)) return; e.preventDefault(); try{ pad.setPointerCapture(e.pointerId); }catch(_){} disarm();
+    st.R=cv.getBoundingClientRect(); const pt=at(e); hint.hidden=true; if(erasing(e)){ st.cur={erase:true, id:e.pointerId}; eraseAt(pt); return; }
+    const c=st.tool==='hl'?st.hcolor:st.color; st.cur={s:{t:st.tool, c, p:pt.slice()}, id:e.pointerId};
+    if(inkSeeThrough(st.cur.s)) later('over'); else { g.globalAlpha=1; g.globalCompositeOperation='source-over'; g.fillStyle=c; g.beginPath(); g.arc(pt[0]*K(), pt[1]*K(), inkWidth(st.cur.s, pt[2])*K()/2, 0, Math.PI*2); g.fill(); } });
+  const move=e=>{ const c=st.cur; if(!c||e.pointerId!==c.id) return; if(e.type==='pointerrawupdate') c.raw=true; else if(c.raw) return; // the raw events, where they come, are enough
+    const evs=e.getCoalescedEvents?e.getCoalescedEvents():[], list=evs.length?evs:[e];
+    if(c.erase){ list.forEach(ev=>eraseAt(at(ev))); return; }
+    const p=c.s.p, from=p.length/3; list.forEach(ev=>{ const pt=at(ev), n=p.length; if(Math.abs(pt[0]-p[n-3])+Math.abs(pt[1]-p[n-2])<0.6) return; p.push(pt[0], pt[1], pt[2]); });
+    if(p.length/3===from) return; if(inkSeeThrough(c.s)) later('over'); else inkSegs(g, c.s, from, K()); };
+  pad.addEventListener('pointermove', move); if('onpointerrawupdate' in window) pad.addEventListener('pointerrawupdate', move);
+  const end=e=>{ const c=st.cur; if(!c||e.pointerId!==c.id) return; st.cur=null; if(c.erase){ flush(); return; }
+    snap(); st.strokes.push(c.s); lg.clearRect(0,0,lv.width,lv.height); st.over=false;
+    if(INK_TOOLS[c.s.t].under) st.full=true; else if(inkSeeThrough(c.s)) inkDraw(g, c.s, K(), 0, 0); // the highlighter goes under the ink: the page is drawn again
+    flush(); };
+  pad.addEventListener('pointerup', end); pad.addEventListener('pointercancel', end);
+  ['touchstart','touchmove'].forEach(t=>pad.addEventListener(t, e=>e.preventDefault(), {passive:false})); // the page never scrolls nor zooms under the pen
+  const TIPS={cancel:'Toca otra vez para descartar', del:'Toca otra vez para eliminar la página'};
+  const disarm=()=>{ if(!st.armed) return; const b=el.querySelector('[data-ink="'+st.armed+'"]'); if(b) b.classList.remove('armed'); tip.hidden=true; st.armed=null; };
+  const arm=k=>{ disarm(); st.armed=k; const b=el.querySelector('[data-ink="'+k+'"]'); if(!b) return; b.classList.add('armed'); tip.textContent=TIPS[k]; tip.hidden=false;
+    const r=b.getBoundingClientRect(); tip.style.top=Math.round(r.top+r.height/2)+'px'; tip.style.left=Math.round(r.right+8)+'px'; };
+  const close=()=>{ INK.on=false; if(st.raf) cancelAnimationFrame(st.raf); window.removeEventListener('resize', size); document.removeEventListener('keydown', key, true); el.remove(); };
   const drop=()=>{ close(); if(o.fresh&&!attOf(hostId).length){ const n=noteRec(hostId); if(n){ DB.projectNotes=DB.projectNotes.filter(x=>x!==n); save(); if(!UI.wide&&UI.stack.length&&UI.stack[UI.stack.length-1].id===hostId) pop(); else render(); } } };
-  const cancel=()=>{ if(!st.dirty||st.armed==='cancel'){ drop(); return; } arm('cancel', '¿Descartar?'); }; // a second tap discards what was written
+  const cancel=()=>{ if(!st.dirty||st.armed==='cancel'){ drop(); return; } arm('cancel'); }; // a second tap discards what was written
   const key=e=>{ if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); cancel(); } else if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){ e.preventDefault(); e.stopPropagation(); undo(); } };
   const undo=()=>{ if(!st.hist.length) return; st.strokes=st.hist.pop(); st.dirty=true; redraw(); };
   const keep=async()=>{ if(st.saving) return false; if(!st.strokes.length){ toast('La hoja está en blanco'); return false; } st.saving=true;
@@ -114,7 +142,7 @@ function inkSheet(hostId, attId, strokes0, o){ o=o||{}; if(INK.on||!inkHost(host
     const c=e.target.closest('[data-ink-c]'); if(c){ if(st.tool==='hl') st.hcolor=c.dataset.inkC; else st.color=c.dataset.inkC; inkPref(st); paint(); disarm(); return; }
     const b=e.target.closest('[data-ink]'); if(!b) return; const k=b.dataset.ink;
     if(k==='cancel'){ cancel(); return; }
-    if(k==='del'){ if(st.armed!=='del'){ arm('del', '¿Eliminar página?'); return; } close(); inkDelete(attId); return; }
+    if(k==='del'){ if(st.armed!=='del'){ arm('del'); return; } close(); inkDelete(attId); return; }
     disarm();
     if(k==='undo'){ undo(); return; }
     if(k==='clear'){ if(!st.strokes.length) return; snap(); st.strokes=[]; redraw(); return; }

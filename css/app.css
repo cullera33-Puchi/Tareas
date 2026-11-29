@@ -1974,32 +1974,9 @@ body:not(.desktop) .row-meta .micons .ish svg{width:13px;height:13px;display:blo
 .eink *, .eink *::before, .eink *::after{ transition:none!important; animation:none!important; -webkit-backdrop-filter:none!important; backdrop-filter:none!important; scroll-behavior:auto!important; }
 .eink .app.sheet-open{ transform:none!important; }
 .eink .sheet, .eink #pmenu .pm, .eink .toast{ box-shadow:0 0 0 1.5px #000!important; }
-/* Enric, 29 November: «Nota a mano», a full-screen sheet of paper written with the pen (js/ink.js) */
-.ink{ position:fixed; inset:0; z-index:400; background:#E5E5EA; display:flex; flex-direction:row; color:#000; padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px); }
-/* The tools in a column on the left, so the page takes the whole height (Enric, 29 November) */
-.ink-rail{ flex:none; width:52px; display:flex; flex-direction:column; align-items:center; gap:2px; padding:6px 0; background:#FFFFFF; border-right:1px solid #8E8E93; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none; }
-.ink-rail::-webkit-scrollbar{ display:none; }
-.ink-r{ flex:none; width:44px; height:44px; border:0; background:none; border-radius:10px; color:#3A3A3C; display:flex; align-items:center; justify-content:center; padding:0; }
-.ink-r svg{ width:24px; height:24px; }
-.ink-r[data-ink=save]{ color:var(--blue); }
-.ink-r[data-ink=save] svg{ width:28px; height:28px; }
-.ink-r.red{ color:var(--red); }
-.ink-r.on{ background:#000; color:#FFF; }
-.ink-r.armed{ background:var(--red); color:#FFF; }
-.ink-sep{ flex:none; width:28px; height:1px; background:#C7C7CC; margin:4px 0; }
-.ink-cols{ display:flex; flex-direction:column; align-items:center; flex:none; }
-.ink-c{ flex:none; width:44px; height:38px; border:0; background:none; border-radius:19px; position:relative; padding:0; }
-.ink-c::after{ content:''; position:absolute; left:11px; top:8px; width:22px; height:22px; border-radius:50%; background:var(--c); }
-.ink-c.on::before{ content:''; position:absolute; left:7px; top:4px; width:26px; height:26px; border-radius:50%; border:2px solid #000; }
-.ink-pad{ position:relative; flex:1; min-width:0; overflow:hidden; touch-action:none; background:#E5E5EA; }
-.ink-pad canvas{ position:absolute; left:0; top:0; touch-action:none; cursor:crosshair; }
-.ink-base{ box-shadow:0 0 0 1px #AEAEB2; }
-.ink-live{ pointer-events:none; }
-.ink-hint{ position:absolute; left:0; right:0; top:40%; text-align:center; color:#8E8E93; font-size:1.1rem; pointer-events:none; }
-.ink-tip{ position:fixed; z-index:401; transform:translateY(-50%); background:#000; color:#FFF; font-size:.9rem; padding:6px 10px; border-radius:8px; white-space:nowrap; pointer-events:none; }
-.ink-tip[hidden]{ display:none; }
 .shlist{ max-height:320px; overflow:auto; }
-/* The pages in the Adjuntos of a task and in a project note: the whole sheet, not cropped, with a pen mark */
+.shlist .pdot{ width:12px; height:12px; border-radius:50%; flex:none; margin-right:10px; }
+/* The pages in the Adjuntos of a task and in a project note: the pages written with the old editor (v0.41) whole, not cropped, with a pen mark */
 .att-ph.inkp{ aspect-ratio:1000/1414; background:#FFFFFF; box-shadow:inset 0 0 0 .5px var(--sep); }
 .att-ph.inkp img{ object-fit:contain; }
 .att-ink{ position:absolute; right:4px; bottom:4px; width:22px; height:22px; border-radius:11px; background:rgba(0,0,0,.55); color:#FFF; display:flex; align-items:center; justify-content:center; pointer-events:none; }

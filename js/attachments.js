@@ -154,7 +154,7 @@ function attRefresh(taskId){ const x=task(taskId); if(!x) return;
     if(!UI.wide) nb.querySelectorAll('.vn[data-au]').forEach(bindVnGestures); attHydrate(nb); }); }
 const attWrapHTML = x => '<div class="att-wrap" data-att-task="'+esc(x.id)+'">'+attGroupHTML(x)+'</div>';
 function deleteAttachment(id){ const i=DB.attachments.findIndex(a=>a.id===id); if(i<0) return; const [a]=DB.attachments.splice(i,1);
-  if(AP.id===id) apStop(); if(task(a.taskId)) updTask(a.taskId,{}); else save(); haptic(14); attPaint(a.taskId);
+  if(AP.id===id) apStop(); if(task(a.taskId)) updTask(a.taskId,{}); else { const n=noteRec(a.taskId); if(n) n.modified=new Date().toISOString(); save(); } // a page of a project note makes the note newer (js/ink.js) haptic(14); attPaint(a.taskId);
   log('info', a.kind==='photo'?'Foto eliminada':'Audio eliminado');
   toast(a.kind==='photo'?'Foto eliminada':'Nota de voz eliminada', ()=>{ if(!DB.attachments.some(x=>x.id===a.id)) DB.attachments.push(a); save(); attPaint(a.taskId); }); }
 // A task's attachments leave with it and come back with its Deshacer (deleteTask, the bulk and review deletions, a space)
@@ -191,8 +191,8 @@ function attNote(taskId){ const all=attOf(taskId); if(!all.length) return ''; co
 
 /* ---------- The Adjuntos group of the detail ---------- */
 // A photo, or a handwritten page (js/ink.js): the same tile, the page with a pen on its corner
-function attTileHTML(a){ const u=fuGet(a.id,'t'), st=AST.get(a.id), miss=!u&&(st==='err'||st==='none'||st==='off'), ink=isInk(a);
-    return '<button class="att-ph'+(ink?' inkp':'')+(u?'':miss?' miss':' wait')+'" data-att="'+esc(a.id)+'" aria-label="'+(ink?'Página a mano':'Foto')+(miss?' no disponible':'')+'"><img data-att-img="'+esc(a.id)+'" alt="" draggable="false"'+(u?' src="'+u+'"':'')+'>'+(ink?'<i class="att-ink">'+INKI.pen+'</i>':'')+'</button>'; }
+function attTileHTML(a){ const u=fuGet(a.id,'t'), st=AST.get(a.id), miss=!u&&(st==='err'||st==='none'||st==='off'), ink=isInk(a), sheet=ink||(a.width&&a.height&&a.height>a.width*1.2&&inkHost(a.taskId)&&!task(a.taskId)); // a page (of a note): whole, not cropped
+    return '<button class="att-ph'+(sheet?' inkp':'')+(u?'':miss?' miss':' wait')+'" data-att="'+esc(a.id)+'" aria-label="'+(ink?'Página a mano':sheet?'Página':'Foto')+(miss?' no disponible':'')+'"><img data-att-img="'+esc(a.id)+'" alt="" draggable="false"'+(u?' src="'+u+'"':'')+'>'+(ink?'<i class="att-ink">'+INKI.pen+'</i>':'')+'</button>'; }
 function attGroupHTML(x){ const ps=attOf(x.id,'photo'), as=attOf(x.id,'audio'), note=attNote(x.id), tile=attTileHTML;
   const row=a=>'<div class="vn att-au" data-au="'+esc(a.id)+'"><div class="vn-bg r"><button data-aact="del">Eliminar</button></div><div class="vn-c au-c">'+
     '<button class="au-play" data-aact="play" aria-label="Reproducir">'+I.play+I.pause+'</button><div class="au-body"><div class="au-top"><span class="au-name">Nota de voz, '+esc(fmtDateTime(a.created).toLowerCase())+'</span>'+
@@ -200,7 +200,6 @@ function attGroupHTML(x){ const ps=attOf(x.id,'photo'), as=attOf(x.id,'audio'), 
   return '<div class="group-title">Adjuntos</div><div class="group att-group">'+(ps.length?'<div class="att-grid">'+ps.map(tile).join('')+'</div>':'')+as.map(row).join('')+
     '<button class="cell link" data-act="attPhoto"'+(UI.wide?' title="También puedes arrastrar fotos aquí"':'')+'>'+I.photo+'<span class="lbl">Añadir foto</span></button>'+
     '<button class="cell link" data-act="attAudio">'+I.wave+'<span class="lbl">Nota de voz</span></button>'+
-    '<button class="cell link" data-act="attInk">'+INKI.pen+'<span class="lbl">Nota a mano</span></button>'+
     (ps.length?'<button class="cell link" data-act="inkClaude">'+INKI.claude+'<span class="lbl">Acta con Claude</span></button>':'')+'</div>'+(note?'<div class="footnote att-note">'+note+'</div>':''); }
 // After a draw: the thumbnails not in memory yet come from the device (or are downloaded); the audio rows show the one playing
 function attHydrate(root){ if(!root) return;
@@ -239,7 +238,6 @@ function apTick(){ const el=AP.el; if(!el||!AP.id) return; const d=isFinite(el.d
 function audioMenu(id, ev){ const el=document.querySelector('.vn[data-au="'+CSS.escape(id)+'"]'); const at=ev&&ev.clientX!=null&&UI.wide?{x:ev.clientX, y:ev.clientY}:{anchor:el};
   popMenu(Object.assign(at, {groups:[[{label:AP.id===id&&AP.el&&!AP.el.paused?'Pausar':'Reproducir', icon:MI.play, fn:()=>apToggle(id)}],[{label:'Eliminar nota de voz', icon:MI.trash, red:true, fn:()=>deleteAttachment(id)}]]})); }
 function photoMenu(id, ev){ const a=att(id); if(!a) return; const at=ev&&ev.clientX!=null?{x:ev.clientX, y:ev.clientY}:{anchor:document.querySelector('.att-ph[data-att="'+CSS.escape(id)+'"]')};
-  if(isInk(a)){ popMenu(Object.assign(at, {groups:[[{label:'Seguir escribiendo', icon:MI.eye, fn:()=>inkOpen(a.taskId, id)}],[{label:'Eliminar página', icon:MI.trash, red:true, fn:()=>inkDelete(id)}]]})); return; }
   popMenu(Object.assign(at, {groups:[[{label:'Abrir', icon:MI.eye, fn:()=>openViewer(a.taskId, id)}],[{label:'Eliminar foto', icon:MI.trash, red:true, fn:()=>deleteAttachment(id)}]]})); }
 
 /* ---------- Recording ---------- */

@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.42.0",
+    "date": "2026-11-29",
+    "items": [
+      "Importar PDF: en las notas de un proyecto, «Importar PDF» guarda cada página como imagen en una nota nueva, con el nombre del archivo.",
+      "Desde Boox Notes, comparte la nota como PDF hacia Tareas: eliges el proyecto y queda como nota, sin tarea.",
+      "En esa nota, «Acta con Claude» envía las páginas a Claude para redactar el acta y las acciones.",
+      "Fuera el editor de notas a mano: las páginas que ya escribiste se siguen viendo."
+    ]
+  },
+  {
     "version": "0.41.1",
     "date": "2026-11-29",
     "items": [

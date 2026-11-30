@@ -65,23 +65,22 @@ const paste = (page, sel, text) => page.$eval(sel, (el,t)=>{ const dt=new DataTr
   await page.tap(HOY+' .fab'); await page.waitForTimeout(450);
   r.sheet = await page.evaluate(()=>{ const s=document.querySelector('#sheet'); const bs=[...s.querySelectorAll('.qbtn')].map(b=>{ const x=b.getBoundingClientRect(); return [b.dataset.k, Math.round(x.width), Math.round(x.height)]; });
     return { on:s.classList.contains('on'), add:s.classList.contains('addsheet'), focused:document.activeElement===s.querySelector('.titlein'), bs, addBtn:(s.querySelector('.qadd')||{}).textContent,
-      noHelp:!/Escribe|Enter añade/.test(s.textContent), noCancel:![...s.querySelectorAll('button')].some(b=>/Cancelar|Añadir y abrir/.test(b.textContent)), stripHidden:getComputedStyle(s.querySelector('#qstrip')).display==='none' }; });
-  check('R5_sheet', r.sheet.on && r.sheet.add && r.sheet.focused && r.sheet.bs.map(b=>b[0]).join()==='date,proj,pri,est' && /* decision 56: Tiempo */ r.sheet.bs.every(b=>b[1]>=44&&b[2]>=44) && r.sheet.addBtn==='Añadir' && r.sheet.noHelp && r.sheet.noCancel && r.sheet.stripHidden, r.sheet);
+      noHelp:!/Escribe|Enter añade/.test(s.textContent), noCancel:![...s.querySelectorAll('button')].some(b=>/Cancelar|Añadir y abrir/.test(b.textContent)), stripHidden:getComputedStyle(s.querySelector('#qstrip')).display==='none', dates:[...s.querySelectorAll('#qdates .chip')].map(c=>c.dataset.c+(c.classList.contains('on')?'*':'')) }; });
+  check('R5_sheet', r.sheet.on && r.sheet.add && r.sheet.focused && r.sheet.bs.map(b=>b[0]).join()==='proj,pri,est' && /* v0.43.0: the day in a row always in view */ r.sheet.dates.includes('none') && r.sheet.dates.includes('fecha') && r.sheet.dates.filter(c=>c.endsWith('*')).length===1 && /* decision 56: Tiempo */ r.sheet.bs.every(b=>b[1]>=44&&b[2]>=44) && r.sheet.addBtn==='Añadir' && r.sheet.noHelp && r.sheet.noCancel && r.sheet.stripHidden, r.sheet);
   // The bar is the last thing in the sheet, at its bottom (on the keyboard when there is one)
   r.barBottom = await page.evaluate(()=>{ const s=document.querySelector('#sheet').getBoundingClientRect(), b=document.querySelector('.qbar').getBoundingClientRect(); return Math.round(s.bottom-b.bottom); });
   check('R5_barAtBottom', r.barBottom<=60, r.barBottom);
   await page.type('#sheet .titlein', 'Preparar acta #flc mañana !!!'); await page.waitForTimeout(80);
   r.typed = await page.evaluate(()=>({ marks:[...document.querySelectorAll('#sheet .qhl mark')].map(m=>m.textContent), toks:[...document.querySelectorAll('#sheet .tok')].map(t=>t.dataset.tok+':'+t.textContent.replace('×','')),
     set:[...document.querySelectorAll('#sheet .qbtn.set')].map(b=>b.dataset.k), inputColor:getComputedStyle(document.querySelector('#sheet .titlein')).backgroundColor }));
-  check('R7_mobileMarks', r.typed.marks.join('|')==='#flc|mañana|!!!' && r.typed.toks.join('|')==='date:Mañana|proj:FLC|pri:Alta' && r.typed.set.join()==='date,proj,pri', r.typed);
-  // The date icon opens its strip; the field keeps the focus (the keyboard stays) and the recognised chip is lit
-  await page.tap('#sheet .qbtn[data-k=date]'); await page.waitForTimeout(120);
-  r.strip = await page.evaluate(()=>({ focused:document.activeElement===document.querySelector('#sheet .titlein'), chips:[...document.querySelectorAll('#qstrip .chip')].map(c=>c.dataset.c+(c.classList.contains('on')?'*':'')), open:document.querySelector('.qbtn[data-k=date]').classList.contains('open') }));
+  check('R7_mobileMarks', r.typed.marks.join('|')==='#flc|mañana|!!!' && r.typed.toks.join('|')==='proj:FLC|pri:Alta' && r.typed.set.join()==='proj,pri', r.typed);
+  // v0.43.0: the day row is always in view; the field keeps the focus (the keyboard stays) and the recognised chip is lit
+  r.strip = await page.evaluate(()=>({ focused:document.activeElement===document.querySelector('#sheet .titlein'), chips:[...document.querySelectorAll('#qdates .chip')].map(c=>c.dataset.c+(c.classList.contains('on')?'*':'')), open:true }));
   check('R5_stripKeepsFocus', r.strip.focused && r.strip.open && r.strip.chips.includes('man*'), r.strip);
   await page.screenshot({path:path.join(OUT,'b-light-sheet-strip.png')});
   // Picking a chip replaces the written date: 'mañana' leaves the field
   const pick = r.strip.chips.some(c=>c.startsWith('vie')) ? 'vie' : 'nsem';
-  await page.tap('#qstrip [data-c='+pick+']'); await page.waitForTimeout(120);
+  await page.tap('#qdates [data-c='+pick+']'); await page.waitForTimeout(120);
   r.picked = await page.evaluate(()=>({ v:document.querySelector('#sheet .titlein').value, focused:document.activeElement===document.querySelector('#sheet .titlein'), stripHidden:getComputedStyle(document.querySelector('#qstrip')).display==='none', tok:(document.querySelector('.tok[data-tok=date]')||{}).textContent }));
   check('R5_pickReplacesText', r.picked.v==='Preparar acta #flc !!!' && r.picked.focused && r.picked.stripHidden, r.picked);
   // Enter adds and keeps going; the hand-picked date stays, the written project does not
@@ -91,19 +90,19 @@ const paste = (page, sel, text) => page.$eval(sel, (el,t)=>{ const dt=new DataTr
     tasks:DB.tasks.map(x=>[x.title,x.projectId,x.priority,x.date]) }));
   const pickDate = await page.evaluate(k=>k==='vie'?nextWeekday(5,true):nextWeekday(1,true), pick);
   check('R5_serialAdd', r.serial.open && r.serial.v==='' && r.serial.focused && /2 añadidas/.test(r.serial.hint) && JSON.stringify(r.serial.tasks)===JSON.stringify([['Preparar acta','p-flc','high',pickDate],['Segunda',null,'none',pickDate]]), r.serial);
-  // The cross on a token clears it
-  await page.tap('#sheet .tok[data-tok=date] .x'); await page.waitForTimeout(100);
-  r.untok = await page.evaluate(()=>({ toks:document.querySelectorAll('#sheet .tok').length, focused:document.activeElement===document.querySelector('#sheet .titlein') }));
-  check('R5_tokenRemove', r.untok.toks===0 && r.untok.focused, r.untok);
+  // Sin fecha clears the day (v0.43.0: the day is no longer a token)
+  await page.tap('#qdates [data-c=none]'); await page.waitForTimeout(100);
+  r.untok = await page.evaluate(()=>({ toks:document.querySelectorAll('#sheet .tok').length, none:document.querySelector('#qdates [data-c=none]').classList.contains('on'), focused:document.activeElement===document.querySelector('#sheet .titlein') }));
+  check('R5_tokenRemove', r.untok.toks===0 && r.untok.none && r.untok.focused, r.untok);
   // Otra fecha: a calendar inside the strip, still with the focus in the field
-  await page.tap('#sheet .qbtn[data-k=date]'); await page.waitForTimeout(100); await page.tap('#qstrip [data-c=fecha]'); await page.waitForTimeout(100);
+  await page.tap('#qdates [data-c=fecha]'); await page.waitForTimeout(100);
   const d3 = await page.evaluate(()=>addDays(todayStr(),3));
   r.cal = await page.evaluate(()=>({ cal:!!document.querySelector('#qstrip .cal'), focused:document.activeElement===document.querySelector('#sheet .titlein') }));
   await page.tap('#qstrip [data-d="'+d3+'"]'); await page.waitForTimeout(100);
-  r.cal.after = await page.evaluate(()=>({ tok:(document.querySelector('.tok[data-tok=date]')||{}).textContent, strip:getComputedStyle(document.querySelector('#qstrip')).display, focused:document.activeElement===document.querySelector('#sheet .titlein') }));
-  r.cal.want = await page.evaluate(d=>fmtDate(d)+'×', d3);
+  r.cal.after = await page.evaluate(()=>({ tok:(document.querySelector('#qdates [data-c=fecha].on')||{}).textContent, strip:getComputedStyle(document.querySelector('#qstrip')).display, focused:document.activeElement===document.querySelector('#sheet .titlein') }));
+  r.cal.want = await page.evaluate(d=>fmtDate(d), d3);
   check('R5_calendarInStrip', r.cal.cal && r.cal.focused && r.cal.after.tok===r.cal.want && r.cal.after.strip==='none' && r.cal.after.focused, r.cal);
-  await page.tap('#sheet .tok[data-tok=date] .x'); await page.waitForTimeout(80);
+  await page.tap('#qdates [data-c=none]'); await page.waitForTimeout(80);
   // Project strip: pick by hand
   await page.tap('#sheet .qbtn[data-k=proj]'); await page.waitForTimeout(100);
   r.projStrip = await page.$$eval('#qstrip .chip', c=>c.map(x=>x.textContent));
@@ -175,7 +174,7 @@ const paste = (page, sel, text) => page.$eval(sel, (el,t)=>{ const dt=new DataTr
   r.url = await page.evaluate(()=>({ open:document.querySelector('#sheet').classList.contains('on'), toks:[...document.querySelectorAll('#sheet .tok')].map(t=>t.dataset.tok) }));
   await page.tap('#sheet .qadd'); await page.waitForTimeout(400);
   r.urlTask = await page.evaluate(()=>{ const x=DB.tasks.find(t=>t.title==='Llamar'); return x&&[x.projectId, x.date===addDays(todayStr(),1), fmtTime(x.reminder), localDay(x.reminder)===x.date]; });
-  check('R7_urlAdd', r.url.open && r.url.toks.join()==='date,time,proj' && JSON.stringify(r.urlTask)===JSON.stringify(['p-flc',true,'10:00',true]), {u:r.url, t:r.urlTask});
+  check('R7_urlAdd', r.url.open && r.url.toks.join()==='time,proj' /* v0.43.0: the day is in the row, not a token */ && JSON.stringify(r.urlTask)===JSON.stringify(['p-flc',true,'10:00',true]), {u:r.url, t:r.urlTask});
   await page.goto(URL+'?add='+encodeURIComponent('uno\ndos\ntres')); await page.waitForTimeout(900);
   r.urlList = await page.evaluate(()=>({ n:document.querySelectorAll('#qlist .pl').length, btn:(document.querySelector('#sheet .qadd')||{}).textContent }));
   check('R6_urlList', r.urlList.n===3 && r.urlList.btn==='Crear 3 tareas', r.urlList);
@@ -246,7 +245,7 @@ const paste = (page, sel, text) => page.$eval(sel, (el,t)=>{ const dt=new DataTr
   await page.evaluate(()=>addSheet(null,'',{date:addDays(todayStr(),2)})); await page.waitForTimeout(400);
   await page.keyboard.type('Preparar #casa a las 17'); await page.click('#sheet .qbtn[data-k=pri]'); await page.waitForTimeout(100);
   r.deskSheet = await page.evaluate(()=>({ focus:document.activeElement===document.querySelector('#sheet .titlein'), toks:[...document.querySelectorAll('#sheet .tok')].map(t=>t.dataset.tok) }));
-  check('R5_deskSheet', r.deskSheet.focus && r.deskSheet.toks.join()==='date,time,proj', r.deskSheet);
+  check('R5_deskSheet', r.deskSheet.focus && r.deskSheet.toks.join()==='time,proj' /* v0.43.0: the day is in the row, not a token */, r.deskSheet);
   await page.screenshot({path:path.join(OUT,'b-desk-sheet.png')});
   await page.click('#qstrip [data-pr=high]'); await page.keyboard.press('Enter'); await page.waitForTimeout(200);
   r.deskSheetTask = await page.evaluate(()=>{ const x=DB.tasks.find(t=>t.title==='Preparar'); return x&&[x.projectId, x.priority, x.date===addDays(todayStr(),2), fmtTime(x.reminder), localDay(x.reminder)===x.date]; });

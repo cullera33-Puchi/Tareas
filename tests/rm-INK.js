@@ -13,7 +13,7 @@ const T0 = '2026-11-01T08:00:00.000Z';
 const SEED = () => ({ spaces:[{id:'trabajo',name:'Trabajo',order:0,created:T0},{id:'personal',name:'Personal',order:1,created:T0}],
   projects:[{id:'p1', spaceId:'trabajo', name:'Comité FLC', color:'#007AFF', order:0, archived:false, created:T0, modified:T0}],
   tasks:[{id:'t1', title:'Preparar comité', spaceId:'trabajo', projectId:null, date:'2026-11-30', reminder:null, priority:'none', status:'pending', notes:'', carried:false, created:T0, modified:T0, completed:null}],
-  voiceNotes:[], attachments:[], subtasks:[], projectNotes:[], contacts:[], settings:{tipsSeen:true} });
+  voiceNotes:[], attachments:[], subtasks:[], projectNotes:[], contacts:[{id:'c-jorge', name:'Jorge', email:null, phone:null, created:T0, modified:T0}], settings:{tipsSeen:true} });
 const toastText = page => ev(page, ()=>document.querySelector('#toast.on #toastText')?.textContent||'');
 // A PDF of two A4 pages, each with a line drawn on it (as Boox Notes exports a handwritten page)
 function pdfBytes(){ const objs=['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R 5 0 R] /Count 2 >>'];
@@ -73,8 +73,8 @@ const PDF = pdfBytes();
     x = await ev(page, ()=>window.__sh);
     check('acta_share', x && x.n===2 && x.type==='image/jpeg' && /Reunión: Comité 30 nov/.test(x.text) && /Proyecto: Comité FLC/.test(x.text) && /«Tareas»/.test(x.text) && /Acción \(Responsable\) día/.test(x.text), x);
     // The actions pasted back: the name in brackets is the Responsable
-    x = await ev(page, ()=>{ const ids=addMany(['Enviar la propuesta revisada (Jorge) viernes', 'Revisar el SII (urgente)'], {date:null, projectId:'p1', priority:'none'}); return ids.map(id=>{ const t=task(id); return {title:t.title, who:t.responsible||null, date:!!t.date}; }); });
-    check('acta_lines', x[0].title==='Enviar la propuesta revisada' && x[0].who==='Jorge' && x[0].date && x[1].title==='Revisar el SII (urgente)' && !x[1].who, x);
+    x = await ev(page, ()=>{ const ids=addMany(['Enviar la propuesta revisada (Jorge) viernes', 'Revisar el SII (urgente)', 'Revisar el cuadro (Excel)'], {date:null, projectId:'p1', priority:'none'}); return ids.map(id=>{ const t=task(id); return {title:t.title, who:t.responsible||null, date:!!t.date}; }); });
+    check('acta_lines', x[0].title==='Enviar la propuesta revisada' && x[0].who==='Jorge' && x[0].date && x[1].title==='Revisar el SII (urgente)' && !x[1].who && x[2].title==='Revisar el cuadro (Excel)' && !x[2].who && await ev(page, ()=>DB.contacts.length===1), x); // v0.43.0: only a known person; no contact is made
     // Deleting the note takes its pages; Deshacer brings them back
     await ev(page, id=>deleteNote(id), nid); await settle(page);
     x = {gone:await ev(page, id=>!noteRec(id)&&!DB.attachments.some(a=>a.taskId===id), nid), saved:await ev(page, id=>{ const d=JSON.parse(localStorage.getItem('tareas-v1')); return !d.projectNotes.some(n=>n.id===id)&&!d.attachments.some(a=>a.taskId===id); }, nid)}; // v0.42.0: the deletion is saved at once

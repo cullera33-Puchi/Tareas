@@ -15,7 +15,7 @@ const srv = http.createServer((req,res)=>{ let p = decodeURIComponent(req.url.sp
     await page.goto('http://localhost:8768/'); await page.waitForTimeout(500);
     await page.click('.fab'); await page.waitForTimeout(300);
     const addFocused = await page.evaluate(()=>document.activeElement===document.querySelector('#sheet .titlein'));
-    await page.fill('#sheet .titlein','Llamar a Marta'); /* R5: date options live in the strip of the date icon */ await page.click('#sheet .qbtn[data-k=date]'); /* decision 27b: the + in Hoy already proposes today (a tap on the lit Hoy chip would clear it) */ await page.locator('#sheet [data-c=hoy]:not(.on)').click({timeout:1500}).catch(()=>{}); await page.click('#sheet [data-x=ok]'); await page.waitForTimeout(400);
+    await page.fill('#sheet .titlein','Llamar a Marta'); /* R5: date options live in the strip of the date icon */ /* v0.43.0: the day row is always in view */ /* decision 27b: the + in Hoy already proposes today (a tap on the lit Hoy chip would clear it) */ await page.locator('#sheet [data-c=hoy]:not(.on)').click({timeout:1500}).catch(()=>{}); await page.click('#sheet [data-x=ok]'); await page.waitForTimeout(400);
     await page.click('.screen.root[data-root=tareas] .group .row .row-title'); await page.waitForTimeout(500);
     // Decision 49: no dictated voice note any more. Dictation is the keyboard's microphone in Notas; the recording is «Nota de voz»
     const det = await page.evaluate(()=>({voiceBtn:!!document.querySelector('.pushed-screen [data-act=voice]'), vnGroup:[...document.querySelectorAll('.pushed-screen .group-title')].some(e=>e.textContent==='Notas de voz'), audioBtn:(document.querySelector('.pushed-screen [data-act=attAudio]')||{}).textContent}));

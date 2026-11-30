@@ -68,7 +68,7 @@ function badge(){ try{ if(!navigator.setAppBadge) return; const t=todayStr(); co
 /* Day change while the app stays open: pending tasks roll over to today and the daily backup is taken.
    render() checks first, so whatever redraws after midnight already shows the new day. */
 let renderedDay='', renderedClock='', backupChain=Promise.resolve();
-function queueDailyBackup(){ backupChain=backupChain.then(()=>dailyBackup(false)).catch(()=>{}); return backupChain; }
+function queueDailyBackup(){ backupChain=backupChain.then(()=>dailyBackup(false)).then(()=>{ sweepDone(); }).catch(()=>{}); return backupChain; } // v0.43.0: and then the old completed tasks
 function checkDay(){ if(DB.settings.summaryDay===todayStr()) return false; const n=rollOver(); if(n) log('info','Tareas pasadas a hoy: '+n); queueDailyBackup(); return true; }
 const _render=render; render=function(){ staleView=false; checkDay(); _render(); badge(); renderedDay=todayStr(); renderedClock=clockKey(); fuGCSoon(); }; // decision 29: object URLs no screen shows are let go
 // A redraw while something is being typed or picked would close the keyboard or the sheet

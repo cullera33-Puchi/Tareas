@@ -210,34 +210,37 @@ function addSheet(projectId){
   const base=()=>({date:st.date, projectId:st.projectId, priority:st.priority, estimate:st.estimate});
   let inp, cur=quickTask('', base()), lastId=null;
   const strip=()=>{ const k=st.open; if(!k) return ''; const on=(c,v)=>c===v?' on':'';
-    if(k==='date'){ if(st.ym) return calendarHTML(st.ym, cur.date); const q=quick();
-      return q.map(c=>'<button class="chip'+on(cur.date,c[1])+'" data-c="'+c[0]+'">'+c[2]+'</button>').join('')+'<button class="chip'+(cur.date&&!q.some(c=>c[1]===cur.date)?' on':'')+'" data-c="fecha">'+I.cal+(cur.date&&!q.some(c=>c[1]===cur.date)?fmtDate(cur.date):'Otra fecha')+'</button>'+(cur.date?'<button class="chip" data-c="none">Sin fecha</button>':''); }
+    if(k==='date') return st.ym?calendarHTML(st.ym, cur.date):''; // v0.43.0: the chips are always in view (dateRow); the strip holds the calendar
     if(k==='proj'){ const ps=activeProjects(); if(!ps.length) return '<button class="chip" disabled>Crea un proyecto en la pestaña Proyectos</button>';
       return '<button class="chip'+(cur.projectId?'':' on')+'" data-p="">Ninguno</button>'+ps.map(p=>'<button class="chip'+on(cur.projectId,p.id)+'" data-p="'+p.id+'"><span class="dot" style="background:'+p.color+'"></span>'+esc(p.name)+'</button>').join(''); }
     if(k==='est') return EST_VALUES.map(m=>'<button class="chip'+on(cur.estimate,m)+'" data-es="'+m+'">'+I.est+estLabel(m)+'</button>').join('')+(cur.estimate?'<button class="chip" data-es="">Sin tiempo</button>':''); // decision 56a
     return [['high','Alta'],['mid','Media'],['none','Ninguna']].map(c=>'<button class="chip'+on(cur.priority,c[0])+'" data-pr="'+c[0]+'">'+I.flag+c[1]+'</button>').join(''); };
+  // v0.43.0 (Enric, 30 November: «no le puedo asignar el día»): the day is chosen in a row always in view under the title, Sin fecha included
+  const dateRow=()=>{ const q=quick(), d=st.lines?st.date:cur.date, other=d&&!q.some(c=>c[1]===d), on=v=>v?' on':'';
+    return q.map(c=>'<button class="chip'+on(d===c[1])+'" data-c="'+c[0]+'">'+c[2]+'</button>').join('')+'<button class="chip'+on(!d)+'" data-c="none">Sin fecha</button>'+
+      '<button class="chip'+on(other||(st.open==='date'&&!!st.ym))+'" data-c="fecha">'+I.cal+(other?fmtDate(d):'Otro día')+'</button>'; };
   const tokHTML=(k,label,icon)=>'<span class="tok" data-tok="'+k+'">'+icon+'<span>'+label+'</span><button class="x" data-untok="'+k+'" aria-label="Quitar">×</button></span>';
   const many=()=>(st.lines||[]).concat(inp&&inp.value.trim()?[inp.value.trim()]:[]);
   const draw=()=>{ const s=sheet; if(!inp) return;
     cur=quickTask(inp.value, base()); paintQuick(inp, cur.toks);
     const p=cur.projectId&&proj(cur.projectId); let t='';
-    if(!st.lines){ if(cur.date) t+=tokHTML('date', fmtDate(cur.date), I.cal);
+    if(!st.lines){ // the day shows in the date row, not as a token
       if(cur.reminder) t+=tokHTML('time', fmtTime(cur.reminder), I.bell);
       if(p) t+=tokHTML('proj', esc(p.name), '<span class="dot" style="background:'+p.color+'"></span>');
       if(cur.priority!=='none') t+=tokHTML('pri', cur.priority==='high'?'Alta':'Media', I.flag);
       if(cur.estimate) t+=tokHTML('est', estLabel(cur.estimate), I.est); }
-    else { if(st.date) t+=tokHTML('date', fmtDate(st.date), I.cal); const sp=st.projectId&&proj(st.projectId); if(sp) t+=tokHTML('proj', esc(sp.name), '<span class="dot" style="background:'+sp.color+'"></span>'); if(st.priority!=='none') t+=tokHTML('pri', st.priority==='high'?'Alta':'Media', I.flag); if(st.estimate) t+=tokHTML('est', estLabel(st.estimate), I.est); }
-    $('#qtoks',s).innerHTML=t;
+    else { const sp=st.projectId&&proj(st.projectId); if(sp) t+=tokHTML('proj', esc(sp.name), '<span class="dot" style="background:'+sp.color+'"></span>'); if(st.priority!=='none') t+=tokHTML('pri', st.priority==='high'?'Alta':'Media', I.flag); if(st.estimate) t+=tokHTML('est', estLabel(st.estimate), I.est); }
+    $('#qtoks',s).innerHTML=t; const dr=$('#qdates',s), dh=dateRow(); if(dr.dataset.h!==dh){ dr.innerHTML=dh; dr.dataset.h=dh; } // redrawn only when it changes, so it keeps its scroll
     const said=st.lines?{warn:[]}:quickSaid(cur); const hint=$('#addHint',s); hint.textContent=said.warn.length?said.warn.join(' '):st.msg; hint.classList.toggle('warn', !!said.warn.length);
     const pl=$('#qlist',s); if(st.lines){ const all=many(); pl.innerHTML='<div class="plhead"><span>'+all.length+(all.length===1?' tarea':' tareas')+'</span><button data-x="unlist">Cancelar</button></div><div class="plist">'+all.map((l,i)=>{ const r=quickTask(l, base()); return '<div class="pl"><span class="t">'+esc(r.title||l)+'</span><span class="m">'+esc(quickMeta(r))+'</span>'+(i<st.lines.length?'<button class="x" data-rm="'+i+'" aria-label="Quitar">×</button>':'<span style="width:44px"></span>')+'</div>'; }).join('')+'</div>'; } else pl.innerHTML='';
     const sEl=$('#qstrip',s), was=sEl.dataset.k||''; sEl.innerHTML=strip(); sEl.classList.toggle('calon', st.open==='date'&&!!st.ym); sEl.dataset.k=st.open||''; if(st.open&&st.open!==was) chipInView(sEl); // a strip just opened shows its lit option
-    const val={date:st.lines?st.date:cur.date, proj:st.lines?st.projectId:cur.projectId, pri:(st.lines?st.priority:cur.priority)!=='none', est:!!(st.lines?st.estimate:cur.estimate)};
+    const val={proj:st.lines?st.projectId:cur.projectId, pri:(st.lines?st.priority:cur.priority)!=='none', est:!!(st.lines?st.estimate:cur.estimate)};
     s.querySelectorAll('.qbtn').forEach(b=>{ b.classList.toggle('set', !!val[b.dataset.k]); b.classList.toggle('open', st.open===b.dataset.k); });
     const n=st.lines?many().length:0; $('.qadd',s).textContent=st.lines?'Crear '+n+(n===1?' tarea':' tareas'):'Añadir'; };
   // Drops what the title says for one kind, so that a pick (or the cross of its token) is what counts
   const dropText=kind=>{ const tk=cur.toks.filter(t=>t.kind===kind); if(!tk.length) return false; let v=inp.value; tk.slice().reverse().forEach(t=>{ v=v.slice(0,t.start)+v.slice(t.end); }); inp.value=v.replace(/\s{2,}/g,' ').replace(/^\s+/,''); return true; };
-  openSheet(qinHTML('<input class="titlein" placeholder="Nueva tarea" aria-label="Nueva tarea" autocomplete="off" autocapitalize="sentences" enterkeyhint="done">')+'<div class="qtoks" id="qtoks"></div><div class="qstatus" id="addHint"></div><div id="qlist"></div><div class="qstrip" id="qstrip"></div>'+
-    '<div class="qbar"><button class="qbtn" data-k="date" aria-label="Fecha">'+I.cal+'</button><button class="qbtn" data-k="proj" aria-label="Proyecto">'+I.folder+'</button><button class="qbtn" data-k="pri" aria-label="Prioridad">'+I.flag+'</button><button class="qbtn" data-k="est" aria-label="Tiempo">'+I.est+'</button><span class="grow"></span><button class="qadd" data-x="ok">Añadir</button></div>', s=>{
+  openSheet(qinHTML('<input class="titlein" placeholder="Nueva tarea" aria-label="Nueva tarea" autocomplete="off" autocapitalize="sentences" enterkeyhint="done">')+'<div class="qstrip qdates" id="qdates" role="group" aria-label="Día"></div><div class="qtoks" id="qtoks"></div><div class="qstatus" id="addHint"></div><div id="qlist"></div><div class="qstrip" id="qstrip"></div>'+
+    '<div class="qbar"><button class="qbtn" data-k="proj" aria-label="Proyecto">'+I.folder+'</button><button class="qbtn" data-k="pri" aria-label="Prioridad">'+I.flag+'</button><button class="qbtn" data-k="est" aria-label="Tiempo">'+I.est+'</button><span class="grow"></span><button class="qadd" data-x="ok">Añadir</button></div>', s=>{
     sheet.classList.add('addsheet'); inp=$('.titlein',s); inp.focus(); bindQuickScroll(inp);
     inp.addEventListener('input',()=>{ st.msg=''; draw(); });
     // A pasted list (R6): two or more lines become a list; bullets, numbers and check boxes go
@@ -277,7 +280,7 @@ function addSheet(projectId){
       const qb=e.target.closest('.qbtn'); if(qb){ st.open=st.open===qb.dataset.k?null:qb.dataset.k; st.ym=null; draw(); inp.focus(); return; }
       const nav=e.target.closest('[data-cal]'); if(nav){ st.ym=shiftMonth(st.ym,+nav.dataset.cal); draw(); inp.focus(); return; }
       const d=e.target.closest('[data-d]'); if(d){ dropText('date'); st.date=d.dataset.d; st.open=null; st.ym=null; haptic(4); draw(); inp.focus(); return; }
-      const c=e.target.closest('[data-c]'); if(c){ const k=c.dataset.c; if(k==='fecha'){ st.ym=(cur.date||todayStr()).slice(0,7); draw(); inp.focus(); return; }
+      const c=e.target.closest('[data-c]'); if(c){ const k=c.dataset.c; if(k==='fecha'){ if(st.open==='date'&&st.ym){ st.open=null; st.ym=null; } else { st.open='date'; st.ym=(cur.date||todayStr()).slice(0,7); } draw(); inp.focus(); return; } // Otro día opens and closes the calendar
         const qc=quick().find(q=>q[0]===k); const was=cur.date; dropText('date'); st.date= k==='none'||(qc&&was===qc[1]) ? null : qc[1]; // a second tap on the lit chip clears the date
         st.open=null; haptic(4); draw(); inp.focus(); return; }
       const pj=e.target.closest('[data-p]'); if(pj){ dropText('proj'); st.projectId=pj.dataset.p||null; st.open=null; haptic(4); draw(); inp.focus(); return; }
@@ -290,10 +293,22 @@ function addSheet(projectId){
 function swallowClick(){ const f=e=>{ e.stopPropagation(); e.preventDefault(); off(); }; const off=()=>{ document.removeEventListener('click', f, true); clearTimeout(t); }; document.addEventListener('click', f, true); const t=setTimeout(off, 1000); }
 // R6: several tasks at once (a pasted list, the items of a note). Each line is read as a quick-add title over the shared values.
 // A name in brackets in a line of a list («Enviar la propuesta (Jorge) viernes», the actions of an Acta con Claude, js/ink.js) is its Responsable
+// when it is a known person: a contact or a name already used in an open task. Anything else («Revisar (Excel)») stays in the title (v0.43.0)
 const LINE_WHO = /\s*\(([A-ZÁÉÍÓÚÑ][a-záéíóúñü]+(?:[ .'-]+[A-Za-zÁÉÍÓÚÑáéíóúñü]+){0,3})\)/; // capitalised: «(urgente)» or «(SII)» stay in the title
-function lineWho(l){ const m=String(l||'').match(LINE_WHO); if(!m||m[1].trim().split(/\s+/).length>4) return {line:l, who:null}; return {line:(l.slice(0,m.index)+' '+l.slice(m.index+m[0].length)).replace(/\s+/g,' ').trim(), who:personName(m[1])}; }
-function addMany(lines, base, extra){ const ids=[]; batch(()=>{ lines.forEach(l0=>{ const w=lineWho(l0), r=quickTask(w.line, base); if(!r.title) return; if(w.who) ensureContact(w.who);
+function lineWho(l){ const m=String(l||'').match(LINE_WHO); if(!m) return {line:l, who:null}; const k=personKey(m[1]), known=pickNames().find(o=>personKey(o.name)===k);
+  if(!known) return {line:l, who:null};
+  return {line:(l.slice(0,m.index)+' '+l.slice(m.index+m[0].length)).replace(/\s+/g,' ').trim(), who:known.name}; }
+function addMany(lines, base, extra){ const ids=[]; batch(()=>{ lines.forEach(l0=>{ const w=lineWho(l0), r=quickTask(w.line, base); if(!r.title) return;
   ids.push(addTask(Object.assign({title:r.title, date:r.date, projectId:r.projectId, priority:r.priority, reminder:r.reminder}, r.estimate?{estimate:r.estimate}:{}, w.who?{responsible:w.who}:{}, extra||{})).id); }); }); haptic(8); return ids; }
+// v0.43.0 (Enric, 30 November): a completed task goes 30 days after it was completed and last changed, on every device (the deletion syncs),
+// with its steps, voice notes, photos and audios. Shared tasks stay: they are not only this person's. Once a day, after the day's local copy
+const DONE_KEEP_DAYS=30;
+function sweepDone(){ const t=todayStr(); if(DB.settings.doneSweep&&DB.settings.doneSweep>=t) return 0; // done today (or a clock set back)
+  try{ if(localStorage.getItem('tareas-switching')) return 0; }catch(e){} if(SY&&syncOtherOwner()) return 0; // another account's data on this device: not touched
+  const cut=Date.now()-DONE_KEEP_DAYS*864e5, old=DB.tasks.filter(x=>x&&x.status==='done'&&!x.share&&x.completed&&Date.parse(x.completed)<cut&&Date.parse(x.modified||x.completed)<cut).map(x=>x.id);
+  DB.settings.doneSweep=t; if(!old.length) return 0; // nothing to delete: no write now (the mark goes with the next save), so no other window is woken
+  removeTasks(old); log('info','Completadas de hace más de '+DONE_KEEP_DAYS+' días eliminadas', {n:old.length});
+  if(busyEditing()||touchDrag) staleView=true; else render(); return old.length; }
 function removeTasks(ids){ const set=new Set(ids); DB.tasks=DB.tasks.filter(x=>!set.has(x.id)); DB.voiceNotes=DB.voiceNotes.filter(v=>!set.has(v.taskId)); cutAttachments(set); cutSteps(set); save(); }
 /* New or edited project */
 function projectSheet(id){

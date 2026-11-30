@@ -11,26 +11,12 @@
       the files in IndexedDB (tareas-share) and opens the app with ?shared=<id>; images go to a new task or one already there, a PDF to a
       project note. */
 const INKI = { pen:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 4.5l4 4L8 20H4v-4L15.5 4.5z"/><path d="M13.5 6.5l4 4"/></svg>',
-  ballpoint:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3l4 4L9 19l-5 1 1-5L17 3z"/></svg>',
-  fountain:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21v-5"/><path d="M8 11l4-8 4 8-4 5-4-5z"/><circle cx="12" cy="10" r="1"/></svg>',
-  marker:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4l5 5-8 8H7v-5l8-8z"/><path d="M7 17l-3 3"/></svg>',
-  pencil:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3l5 5L9 20H4v-5L16 3z"/><path d="M4 15l5 5" stroke-dasharray="2 2"/></svg>',
-  hl:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14l8-8 3 3-8 8-4 1 1-4z"/><path d="M3 21h9" stroke-width="3"/></svg>',
-  eraser:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 21h12"/><path d="M4 16l9-9 6 6-6 6H8l-4-3z"/></svg>',
-  close:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
-  check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>',
-  undo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg>',
-  clear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 10l6 6M15 10l-6 6"/></svg>',
-  page:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5M12 12v6M9 15h6"/></svg>',
-  trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
   pdf:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5M12 11v6M9 14l3 3 3-3"/></svg>',
-  claude:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/></svg>' };
+  claude:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/></svg>' }; // the pen mark on the old handwritten pages, Importar PDF and Acta con Claude
 const INK_W=1000, INK_H=1414, INK_MIME='image/svg+xml';
 // The tools: base width in page units, how much pressure changes it, opacity and whether it marks under the ink (the highlighter)
 const INK_TOOLS = { pen:{l:'Bolígrafo', i:'ballpoint', w:2.2, pr:0.9}, fountain:{l:'Pluma', i:'fountain', w:3.2, pr:1.4}, marker:{l:'Rotulador', i:'marker', w:7, pr:0},
   pencil:{l:'Lápiz', i:'pencil', w:1.7, pr:0.6, a:0.72}, hl:{l:'Subrayador', i:'hl', w:22, pr:0, a:0.38, under:true}, eraser:{l:'Goma', i:'eraser'} };
-const INK_INK = [['#000000','Negro'],['#5A5A5E','Gris'],['#1F4FD8','Azul'],['#D81F26','Rojo'],['#1E8E3E','Verde'],['#E8710A','Naranja'],['#7B2CBF','Morado']];
-const INK_HL = [['#FFE600','Amarillo'],['#7CFC5A','Verde'],['#FF7EB6','Rosa'],['#6EC6FF','Celeste']];
 const isInk = a => !!a && a.kind==='photo' && baseMime(a.mime)===INK_MIME;
 const inkHost = id => task(id) || noteRec(id) || null; // a task, or a project note
 
@@ -56,12 +42,6 @@ function inkSVG(strokes){ const r=v=>Math.round(v*10)/10, w=s=>Math.round(inkWid
     '<metadata id="tareas-ink">'+data.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</metadata></svg>'; }
 function inkParse(text){ const m=String(text||'').match(/<metadata id="tareas-ink">([\s\S]*?)<\/metadata>/); if(!m) return null;
   try{ const o=JSON.parse(m[1].replace(/&lt;/g,'<').replace(/&amp;/g,'&')); return Array.isArray(o.s)?o.s.filter(s=>s&&Array.isArray(s.p)&&s.p.length>=3&&INK_TOOLS[s.t]&&s.t!=='eraser'):null; }catch(e){ return null; } }
-
-// A page added, changed or removed makes its task or its note newer (decision 29: as any attachment)
-function inkTouch(hostId){ if(task(hostId)) updTask(hostId, {}); else { const n=noteRec(hostId); if(n){ n.modified=new Date().toISOString(); } save(); } }
-function inkRepaint(hostId){ if(task(hostId)) attPaint(hostId); else { if(busyEditing()||touchDrag){ staleView=true; return; } render(); } }
-function inkDelete(id){ const a=att(id); if(!a) return; const host=a.taskId; batch(()=>{ DB.attachments=DB.attachments.filter(x=>x.id!==id); inkTouch(host); }); haptic(14); inkRepaint(host); log('info','Página a mano eliminada');
-  toast('Página eliminada', ()=>{ if(!att(a.id)) batch(()=>{ DB.attachments.push(a); inkTouch(host); }); inkRepaint(host); }); }
 
 /* ---------- Project notes: their pages (imported PDF, or written with the old editor) ---------- */
 function inkNoteGroupHTML(n){ const ps=attOf(n.id,'photo'); if(!ps.length) return '';
@@ -90,20 +70,28 @@ async function pdfPages(file, prog){ const L=await pdfLib(), doc=await L.getDocu
   finally{ try{ doc.destroy(); }catch(e){} }
   return {pages:out, total:doc.numPages}; }
 // A PDF into a new note of project pid: its file name as the title, one image per page. Opens the note
-async function pdfImport(pid, file){ const p=proj(pid); if(!p||!file) return null; if(!teamRoomOk()) return null;
+async function pdfImport(pid, file){ if(!proj(pid)||!file) return null; if(!teamRoomOk()) return null;
   const t0=Date.now(); toast('Importando «'+pdfTitle(file)+'»…');
   let r; try{ r=await pdfPages(file, (k, n)=>toast('Importando página '+k+' de '+n+'…')); }
-  catch(e){ log('error','PDF no importado: '+(e&&e.message||e), {size:file.size}); toast(/password|contraseña/i.test(String(e&&e.message||e))?'El PDF está protegido con contraseña':'No se pudo leer el PDF'); return null; }
+  catch(e){ const m=String(e&&e.message||e); log('error','PDF no importado: '+m, {size:file.size});
+    toast(/password|contraseña/i.test(m)?'El PDF está protegido con contraseña':/lector de PDF|pdf\.js/i.test(m)?(navigator.onLine?'No se pudo cargar el lector de PDF':'Sin conexión: el lector de PDF se descarga la primera vez que se usa'):'No se pudo leer el PDF'); return null; }
   if(!r.pages.length){ toast('El PDF no tiene páginas'); return null; }
+  if(!proj(pid)){ toast('El proyecto ya no existe'); return null; } // removed while the pages were being read
+  // The files first: if the device has no room, no note is left half made (the files kept so far have no attachment; the cache drops them in a day)
+  const ids=[]; try{ for(const g of r.pages){ const id=uid(); await FS.putFile(id, g.blob, {pending:true, thumb:g.thumb}); ids.push(id); } }
+  catch(e){ log('error','PDF no guardado en el dispositivo: '+(e&&e.message||e), {pages:r.pages.length, saved:ids.length}); toast('No queda espacio en el dispositivo para el PDF'); return null; }
+  if(!proj(pid)){ toast('El proyecto ya no existe'); return null; }
   const n=addNote(pid), base=Date.now(); n.title=pdfTitle(file);
-  for(let i=0;i<r.pages.length;i++){ const g=r.pages[i], id=uid(), at=new Date(base+i).toISOString(); await FS.putFile(id, g.blob, {pending:true, thumb:g.thumb}); fuMake(id,'t',g.thumb);
-    DB.attachments.push({id, taskId:n.id, kind:'photo', path:null, mime:'image/jpeg', size:g.blob.size, width:g.w, height:g.h, durationMs:null, created:at, modified:at}); }
+  ids.forEach((id, i)=>{ const g=r.pages[i], at=new Date(base+i).toISOString(); fuMake(id,'t',g.thumb);
+    DB.attachments.push({id, taskId:n.id, kind:'photo', path:null, mime:'image/jpeg', size:g.blob.size, width:g.w, height:g.h, durationMs:null, created:at, modified:at}); });
   n.modified=new Date().toISOString(); save(); attFlushSoon(); haptic(8);
   log('info','PDF importado', {pages:r.pages.length, total:r.total, ms:Date.now()-t0});
   openNote(n.id); toast(r.pages.length+(r.pages.length===1?' página importada':' páginas importadas')+(r.total>r.pages.length?' (las '+PDF_MAX+' primeras de '+r.total+')':''));
   return n; }
+// On Android, where other apps can share a PDF with Tareas: the reader is fetched once in a while so the service worker has it offline
+function pdfWarm(){ if(!/Android/i.test(navigator.userAgent||'')||!navigator.onLine) return; [PDF_DIR+'pdf.min.js', PDF_DIR+'pdf.worker.min.js'].forEach(u=>fetch(u).catch(()=>{})); }
 function pdfPick(pid){ if(!proj(pid)) return; if(!teamRoomOk()) return; let inp=$('#pdfFile');
-  if(!inp){ inp=document.createElement('input'); inp.type='file'; inp.id='pdfFile'; inp.accept='application/pdf,.pdf'; inp.tabIndex=-1; inp.setAttribute('aria-hidden','true'); inp.style.display='none'; document.body.appendChild(inp); }
+  if(!inp){ inp=document.createElement('input'); inp.type='file'; inp.id='pdfFile'; inp.accept='application/pdf,.pdf'; inp.tabIndex=-1; inp.setAttribute('aria-hidden','true'); inp.style.cssText='position:fixed;left:-100px;top:0;width:1px;height:1px;opacity:0'; document.body.appendChild(inp); } // as pickPhotos: some browsers do not open a hidden input
   inp.value=''; inp.onchange=()=>{ const f=(inp.files||[])[0]; inp.value=''; if(!f) return; if(!isPdf(f)){ toast('Elige un archivo PDF'); return; } pdfImport(pid, f); }; inp.click(); }
 // A PDF shared from another app: the project for its note
 function pdfShareSheet(pdfs, others){ const ps=DB.projects.filter(p=>p.spaceId===space().id&&!p.archived).sort((a,b)=>(a.order||0)-(b.order||0));
@@ -163,7 +151,7 @@ function shareSheet2(imgs, text, others){ const lines=text?text.split('\n'):[], 
     '<div class="group-title" style="margin-top:16px">O añádela a una tarea</div><input class="titlein shsearch" data-role="shq" placeholder="Buscar tarea" autocomplete="off" enterkeyhint="search">'+
     '<div class="group shlist">'+rows('')+'</div>', s=>{
     const q=$('[data-role=shq]', s), box=$('.shlist', s); q.addEventListener('input', ()=>{ box.innerHTML=rows(q.value); });
-    const into=async(id, made)=>{ closeSheet(); const k=await addPhotos(id, imgs); if(!k) return; log('info', made?'Nota recibida, tarea nueva':'Nota recibida, añadida a una tarea', {n:k}); openDetail(id);
+    const into=async(id, made)=>{ closeSheet(); const k=await addPhotos(id, imgs); if(!k){ if(made&&task(id)&&!attOf(id).length){ removeTasks([id]); render(); } return; } log('info', made?'Nota recibida, tarea nueva':'Nota recibida, añadida a una tarea', {n:k}); openDetail(id); // no image got in: no empty task is left
       toast(made?'Tarea creada con la nota':'Nota añadida a «'+clipTitle((task(id)||{}).title)+'»'); };
     s.onclick=e=>{ const t=e.target.closest('[data-shto]'); if(t){ into(t.dataset.shto, false); return; }
       const b=e.target.closest('[data-x]'); if(!b) return; if(b.dataset.x!=='ok'){ closeSheet(); return; }

@@ -10,7 +10,7 @@ DB.settings.filter='hoy'; // the app always opens on Hoy; the filter is kept onl
 { const n=DB.voiceNotes.length; DB.voiceNotes=DB.voiceNotes.filter(v=>v.taskId&&task(v.taskId)); if(DB.voiceNotes.length!==n){ save(); log('info','Notas de voz sin tarea eliminadas: '+(n-DB.voiceNotes.length)); } }
 if(foldVoiceNotes(DB)) save(); // decision 49: dictated voice notes go into their task's Notas, before the first screen
 { const n=rollOver(); if(n) log('info','Tareas pasadas a hoy: '+n); } if(wideMQ.matches) applyWide(); else { render(); tuckSearch(); } // a desktop start never builds the iPhone screens; v0.37.4: Tareas opens with the search tucked
-backupChain=refreshBackups().then(()=>{ if(onSettings()) render(); return dailyBackup(false); }).catch(()=>{});
+backupChain=refreshBackups().then(()=>{ if(onSettings()) render(); return dailyBackup(false); }).then(()=>{ sweepDone(); }).catch(()=>{}); // v0.43.0: old completed tasks go after the day's copy
 (function(){ // Entry from the iOS Shortcut: ?add=texto opens the new-task sheet with the text
   try{ const q=new URLSearchParams(location.search), op=q.get('open'); if(op==='received'||op==='feedback'){ history.replaceState(null,'',location.pathname); setTimeout(()=>teamOpenFrom(op),300); return; } }catch(e){} // decision 63b: a notification of the team tapped with the app closed
   try{ const q=new URLSearchParams(location.search), tk=q.get('task'), snz=q.get('snooze'), fw=q.get('follow')==='1'; if(tk){ history.replaceState(null,'',location.pathname); setTimeout(()=>openTaskFromPush(tk,'inicio',snz,fw),300); return; } }catch(e){} // block 9: a notification tapped with the app closed (sw.js); decision 55: snooze, its action 10 min or 1 h
@@ -21,6 +21,7 @@ backupChain=refreshBackups().then(()=>{ if(onSettings()) render(); return dailyB
 wideMQ.addEventListener('change', applyWide); // first applied at start, before the first render
 syncBoot(); if(SY) bindPullRefresh(); // block 8: nothing happens without config.js
 setTimeout(cmNudgeCheck, 1500); // decision 90: a reminder received while the app was closed
+setTimeout(pdfWarm, 8000); // v0.43.0: on Android the PDF reader is kept for a PDF shared without connection (js/ink.js)
 pushCheck(); // block 9: a subscription the browser renewed or dropped while the app was closed
 
 /* ---------- Service worker: offline cache and update notice ---------- */

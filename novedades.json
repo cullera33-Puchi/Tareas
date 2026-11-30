@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.43.0",
+    "date": "2026-11-30",
+    "items": [
+      "Nueva tarea: el día se elige de un toque en una fila siempre a la vista debajo del título (Hoy, Mañana, Viernes, Próx. semana, Sin fecha y Otro día).",
+      "Las tareas completadas hace más de 30 días se borran solas en todos tus dispositivos, con sus pasos, fotos y audios. Las compartidas se quedan.",
+      "Al pegar acciones, un nombre entre paréntesis solo pasa a responsable si es una persona que ya conoces; «(Excel)» se queda en el título.",
+      "Importar PDF avisa si falta espacio o conexión y no deja notas a medias.",
+      "Correcciones de la revisión: el modo de tinta ya no anima nada y fija el tema claro."
+    ]
+  },
+  {
     "version": "0.42.1",
     "date": "2026-11-29",
     "items": [

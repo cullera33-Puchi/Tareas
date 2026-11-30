@@ -1,5 +1,20 @@
 # Registro de cambios
 
+## v0.43.0. Día al crear, borrado de completadas y revisión de las últimas versiones (30 de noviembre de 2026)
+
+Pedido por Enric: elegir el día al crear una tarea, borrar las completadas antiguas y revisar el código tras las notas a mano. Elegido por Enric: fechas siempre a la vista y borrado a los 30 días.
+
+- Nueva tarea (iPhone y Boox): fila de días siempre a la vista debajo del título (`#qdates`, `dateRow` en `addSheet`): Hoy, Mañana, Viernes, Próx. semana (sin repetir días), Sin fecha y Otro día, que abre el calendario en la tira. Sale del icono de fecha de la barra y el día deja de ser una ficha. La fecha escrita en el título sigue reconociéndose y enciende su día.
+- Completadas a los 30 días (`sweepDone`, `DONE_KEEP_DAYS` en `js/sheets.js`): una vez al día, después de la copia local diaria (al arrancar y al cambiar de día), se eliminan las tareas completadas hace más de 30 días y sin cambios en ese plazo, con sus pasos, notas de voz, fotos y audios; el borrado se sincroniza y el servidor purga los archivos a las 24 horas. Las tareas compartidas no se tocan, ni nada con datos de otra cuenta en el dispositivo. Ajuste del dispositivo `settings.doneSweep` con el día de la última pasada. Prueba nueva `rm-DS`.
+- Revisión independiente de v0.41.0 a v0.42.1, con los hallazgos corregidos:
+  - Importar PDF: guarda los archivos antes de crear la nota (sin notas a medias si falta espacio), comprueba que el proyecto sigue existiendo, distingue «sin conexión» de «PDF ilegible», y en Android descarga el lector de PDF en segundo plano para poder importar sin conexión (`pdfWarm`). El selector de archivo ya no está oculto con `display:none`.
+  - Compartir imágenes que no se pueden guardar ya no deja una tarea vacía.
+  - `lineWho`: un nombre entre paréntesis solo es Responsable si es un contacto o un nombre de una tarea abierta, y ya no crea contactos; «(Excel)» se queda en el título.
+  - Primera conexión: el reparto de espacios por orden solo se aplica a un espacio inicial vacío, para no mover tareas locales a un espacio ajeno.
+  - Dos comentarios `//` que tapaban código: la salida temprana de `attFlush` y el registro de `setWaiting` (desde v0.32.0).
+  - Tinta electrónica: sin animaciones del panel y de la barra de alta del escritorio, sin desplazamiento suave, y el tema queda fijo en Claro mientras está activa.
+  - Código muerto del editor de notas a mano fuera (`inkDelete`, `inkTouch`, `inkRepaint`, paletas e iconos).
+
 ## v0.42.1. Fuera «Agitar para deshacer» (29 de noviembre de 2026)
 
 Pedido por Enric. Desaparecen el gesto, su interruptor en Ajustes (sección Gestos, solo iPhone) y el permiso de movimiento (`armShake`, `toggleShake`, `onMotion`, `settings.shakeUndo`). Deshacer sigue en el botón del aviso y, en el escritorio, con Comando Z. Sin cambios de datos. Comprobación `noShake` en `batch6`.

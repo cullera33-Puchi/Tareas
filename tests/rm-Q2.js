@@ -100,7 +100,7 @@ const SEED = { spaces:[{id:'trabajo',name:'Trabajo',order:0,created:C},{id:'pers
     T('t4',{projectId:'p3', status:'done', completed:RECENT, title:'Pedir planos'}), T('t5',{projectId:'p1', title:'Enviar acta'}), T('tp1',{spaceId:'personal', projectId:'pp', title:'Llamar al fontanero'})],
   voiceNotes:[], // decision 49: the voice notes are recordings now (local, not uploaded yet)
   attachments:[['v1','t1'],['v2','t3'],['vp','tp1']].map(([id,taskId])=>({id, taskId, kind:'audio', path:null, mime:'audio/mp4', size:4000, width:null, height:null, durationMs:5000, created:C, modified:C})),
-  settings:{tipsSeen:true} };
+  settings:{tipsSeen:true, doneSweep:'9999-12-31'} }; // v0.43.0: no sweep of old completed tasks, this test deletes them with their space
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function tapAt(page, x, y){ const cdp=await page.context().newCDPSession(page); await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]}); await sleep(40); await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]}); await cdp.detach(); }
 async function box(page, sel){ return page.evaluate(s=>{ const e=document.querySelector(s); if(!e) return null; const q=e.getBoundingClientRect(); return {x:q.x,y:q.y,w:q.width,h:q.height,cx:q.x+q.width/2,cy:q.y+q.height/2}; }, sel); }

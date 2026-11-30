@@ -27,7 +27,7 @@ function putPane(d, html){ let pn=d.querySelector(':scope > .pane'); const was=!
   if(UI.deskDetail){ bindDetail(pn, UI.deskDetail); if(pid===UI.deskDetail){ const p2=pn.querySelector('.scroll'); if(p2) p2.scrollTop=pst; } } // restored after bindDetail has grown the text areas
   attHydrate(pn); // decision 29: thumbnails from the device (attOwn: not a change to the drawing)
   markDirty(rowWatch.takeRecords()); pn._dirty=false; // what bindDetail set is part of the drawing
-  if(!was&&!pn.classList.contains('wpop')&&pn.animate){ try{ pn.animate(RM.matches?[{opacity:0},{opacity:1}]:[{transform:'translate3d(24px,0,0)',opacity:0},{transform:'none',opacity:1}], {duration:RM.matches?200:260, easing:'cubic-bezier(.2,.8,.2,1)'}); }catch(e){} }
+  if(!was&&!pn.classList.contains('wpop')&&pn.animate&&!einkOn()){ try{ pn.animate(RM.matches?[{opacity:0},{opacity:1}]:[{transform:'translate3d(24px,0,0)',opacity:0},{transform:'none',opacity:1}], {duration:RM.matches?200:260, easing:'cubic-bezier(.2,.8,.2,1)'}); }catch(e){} }
   return true; }
 // R18: the selected row moved (arrows, J and K, Tab): only the highlight and the inspector change, the column and the sidebar stay
 function deskSelPane(){ const d=$('#desk'); if(!d) return render(); paintSel(); const i=deskOrder().indexOf(UI.dsel.cur); if(i>=0) UI.dsel.idx=i; deskRedraw=true; try{ drawing(()=>putPane(d, deskPaneHTML())); } finally{ deskRedraw=false; } }
@@ -72,7 +72,7 @@ function renderDesktop(again){
   bindAddBar(d);
   // Decision 31: the composer just opened unfolds under the bar (a fade with Reduce Motion); its text areas take the height of their text
   d.querySelectorAll('.axp textarea').forEach(axFit);
-  if(AX.opened){ AX.opened=false; const p=d.querySelector('.axp'); if(p&&p.animate) try{ p.animate(RM.matches?[{opacity:0},{opacity:1}]:[{opacity:0, transform:'translate3d(0,-6px,0)'},{opacity:1, transform:'none'}], {duration:RM.matches?160:200, easing:'cubic-bezier(.32,.72,0,1)'}); }catch(e){} }
+  if(AX.opened){ AX.opened=false; const p=d.querySelector('.axp'); if(p&&p.animate&&!einkOn()) try{ p.animate(RM.matches?[{opacity:0},{opacity:1}]:[{opacity:0, transform:'translate3d(0,-6px,0)'},{opacity:1, transform:'none'}], {duration:RM.matches?160:200, easing:'cubic-bezier(.32,.72,0,1)'}); }catch(e){} }
   renderTabbar();
 }
 // R17: the week popover sits beside its card (right if it fits, else left), inside the window; it follows the card as the column scrolls.

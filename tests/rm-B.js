@@ -174,7 +174,7 @@ const paste = (page, sel, text) => page.$eval(sel, (el,t)=>{ const dt=new DataTr
   r.url = await page.evaluate(()=>({ open:document.querySelector('#sheet').classList.contains('on'), toks:[...document.querySelectorAll('#sheet .tok')].map(t=>t.dataset.tok) }));
   await page.tap('#sheet .qadd'); await page.waitForTimeout(400);
   r.urlTask = await page.evaluate(()=>{ const x=DB.tasks.find(t=>t.title==='Llamar'); return x&&[x.projectId, x.date===addDays(todayStr(),1), fmtTime(x.reminder), localDay(x.reminder)===x.date]; });
-  check('R7_urlAdd', r.url.open && r.url.toks.join()==='date,time,proj' && JSON.stringify(r.urlTask)===JSON.stringify(['p-flc',true,'10:00',true]), {u:r.url, t:r.urlTask});
+  check('R7_urlAdd', r.url.open && r.url.toks.join()==='time,proj' /* v0.43.0: the day is in the row, not a token */ && JSON.stringify(r.urlTask)===JSON.stringify(['p-flc',true,'10:00',true]), {u:r.url, t:r.urlTask});
   await page.goto(URL+'?add='+encodeURIComponent('uno\ndos\ntres')); await page.waitForTimeout(900);
   r.urlList = await page.evaluate(()=>({ n:document.querySelectorAll('#qlist .pl').length, btn:(document.querySelector('#sheet .qadd')||{}).textContent }));
   check('R6_urlList', r.urlList.n===3 && r.urlList.btn==='Crear 3 tareas', r.urlList);
@@ -245,7 +245,7 @@ const paste = (page, sel, text) => page.$eval(sel, (el,t)=>{ const dt=new DataTr
   await page.evaluate(()=>addSheet(null,'',{date:addDays(todayStr(),2)})); await page.waitForTimeout(400);
   await page.keyboard.type('Preparar #casa a las 17'); await page.click('#sheet .qbtn[data-k=pri]'); await page.waitForTimeout(100);
   r.deskSheet = await page.evaluate(()=>({ focus:document.activeElement===document.querySelector('#sheet .titlein'), toks:[...document.querySelectorAll('#sheet .tok')].map(t=>t.dataset.tok) }));
-  check('R5_deskSheet', r.deskSheet.focus && r.deskSheet.toks.join()==='date,time,proj', r.deskSheet);
+  check('R5_deskSheet', r.deskSheet.focus && r.deskSheet.toks.join()==='time,proj' /* v0.43.0: the day is in the row, not a token */, r.deskSheet);
   await page.screenshot({path:path.join(OUT,'b-desk-sheet.png')});
   await page.click('#qstrip [data-pr=high]'); await page.keyboard.press('Enter'); await page.waitForTimeout(200);
   r.deskSheetTask = await page.evaluate(()=>{ const x=DB.tasks.find(t=>t.title==='Preparar'); return x&&[x.projectId, x.priority, x.date===addDays(todayStr(),2), fmtTime(x.reminder), localDay(x.reminder)===x.date]; });

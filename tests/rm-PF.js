@@ -27,7 +27,7 @@ async function open(browser, desk){
 }
 // The iPhone add sheet: which project and date tokens it proposes; then it closes
 const sheetState = async page => { await until(page, ()=>document.querySelector('#sheet').classList.contains('on')); await sleep(200);
-  const s = await page.evaluate(()=>({toks:[...document.querySelectorAll('#sheet .tok')].map(t=>t.textContent.replace('×','').trim())}));
+  const s = await page.evaluate(()=>({toks:[...document.querySelectorAll('#sheet .tok, #qdates .chip.on:not([data-c=none])')].map(t=>t.textContent.replace('×','').trim())})); // v0.43.0: the day is the lit chip of the row
   await page.evaluate(()=>closeSheet()); await until(page, ()=>!document.querySelector('#sheet').classList.contains('on')); await sleep(400); return s; };
 async function iphone(browser){
   const {ctx, page} = await open(browser, false); let s;

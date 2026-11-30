@@ -264,7 +264,7 @@ async function iphone(browser){
   // The add sheet: the word highlighted and its token; the Tiempo button and its chips
   await ev(page, ()=>addSheet(null)); await sheetUp(page);
   await page.fill('#sheet .titlein', 'Revisar contrato 30m mañana');
-  x = await ev(page, ()=>({marks:[...document.querySelectorAll('#sheet .qhl mark')].map(m=>m.textContent).join('|'), toks:[...document.querySelectorAll('#sheet .tok')].map(t=>t.textContent.replace('×','')).join('|'), btn:document.querySelector('#sheet .qbtn[data-k=est]').classList.contains('set')}));
+  x = await ev(page, ()=>({marks:[...document.querySelectorAll('#sheet .qhl mark')].map(m=>m.textContent).join('|'), toks:[...document.querySelectorAll('#qdates .chip.on:not([data-c=none]), #sheet .tok')].map(t=>t.textContent.replace('×','')).join('|'), btn:document.querySelector('#sheet .qbtn[data-k=est]').classList.contains('set')}));
   check('add_words', x.marks==='30m|mañana' && x.toks==='Mañana|30 min' && x.btn, x);
   await hideToast(page); await sleep(350); await shot(page, 'i7-add-words');
   await page.keyboard.press('Enter'); await until(page, ()=>DB.tasks.some(t=>t.title==='Revisar contrato'));
@@ -272,7 +272,7 @@ async function iphone(browser){
   check('add_created', x.e===30 && x.d==='2026-11-05' && x.p, x);
   await page.fill('#sheet .titlein', 'Pedir datos');
   await page.tap('#sheet .qbtn[data-k=est]'); await until(page, ()=>document.querySelectorAll('#sheet .qstrip [data-es]').length===4);
-  x = await ev(page, ()=>[...document.querySelectorAll('#sheet .qstrip .chip')].map(c=>c.textContent).join());
+  x = await ev(page, ()=>[...document.querySelectorAll('#sheet #qstrip .chip')].map(c=>c.textContent).join()); // the strip of the icon, not the day row
   check('add_strip', x==='15 min,30 min,1 h,Medio día', x);
   await hideToast(page); await sleep(350); await shot(page, 'i8-add-strip');
   await page.tap('#sheet .qstrip [data-es="60"]');

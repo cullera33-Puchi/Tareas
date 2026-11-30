@@ -303,7 +303,7 @@ function addMany(lines, base, extra){ const ids=[]; batch(()=>{ lines.forEach(l0
 // v0.43.0 (Enric, 30 November): a completed task goes 30 days after it was completed and last changed, on every device (the deletion syncs),
 // with its steps, voice notes, photos and audios. Shared tasks stay: they are not only this person's. Once a day, after the day's local copy
 const DONE_KEEP_DAYS=30;
-function sweepDone(){ const t=todayStr(); if(DB.settings.doneSweep===t) return 0;
+function sweepDone(){ const t=todayStr(); if(DB.settings.doneSweep&&DB.settings.doneSweep>=t) return 0; // done today (or a clock set back)
   try{ if(localStorage.getItem('tareas-switching')) return 0; }catch(e){} if(SY&&syncOtherOwner()) return 0; // another account's data on this device: not touched
   const cut=Date.now()-DONE_KEEP_DAYS*864e5, old=DB.tasks.filter(x=>x&&x.status==='done'&&!x.share&&x.completed&&Date.parse(x.completed)<cut&&Date.parse(x.modified||x.completed)<cut).map(x=>x.id);
   DB.settings.doneSweep=t; if(!old.length){ save(); return 0; }

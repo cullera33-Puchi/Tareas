@@ -198,7 +198,7 @@ const realClock = page => page.evaluate(()=>{ if(window.__RD) window.Date=window
   r.proj = await page.evaluate(()=>{ const s=document.querySelector('.screen.pushed-screen.project'); return {heads:[...s.querySelectorAll('.gsec > .group-title')].map(h=>h.querySelector('.gl').textContent.trim()), proj:(s.querySelector('.gadd')||{dataset:{}}).dataset.project, sticky:getComputedStyle(s.querySelector('.gsec > .group-title')).position, vopts:!!s.querySelector('.nav .vopts')}; });
   check('R14_projectScreen', r.proj.heads[0]==='Hoy3' && r.proj.proj===await page.evaluate(()=>DB.projects.find(p=>p.name==='FLC').id) && r.proj.sticky==='sticky' && r.proj.vopts, r.proj);
   await page.tap('.screen.pushed-screen.project .gadd'); await page.waitForTimeout(400);
-  r.projAdd = await page.$$eval('#sheet .tok', t=>t.map(x=>x.textContent.replace('×','').trim()));
+  r.projAdd = await page.$$eval('#sheet .tok, #qdates .chip.on:not([data-c=none])', t=>t.map(x=>x.textContent.replace('×','').trim()));
   check('R14_projectAddPreset', r.projAdd.includes('FLC') && r.projAdd.includes('Hoy'), r.projAdd);
   await page.evaluate(()=>closeSheet()); await page.waitForTimeout(400);
   await page.tap('.screen.pushed-screen.project .nav .vopts'); await page.waitForTimeout(350); r.menuProj = await sheetItems(page);

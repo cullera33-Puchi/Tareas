@@ -87,7 +87,7 @@ async function openRowSwipe(page, id){ await page.evaluate(s=>document.querySele
   await page.evaluate(()=>{ updTask('q3',{date:'2026-11-05', reminder:new Date(2026,10,5,9,0).toISOString()}); updTask('q4',{date:'2026-11-05'}); updTask('q8',{date:null}); render(); }); await page.waitForTimeout(300);
 
   // ---- (b) the + and Añadir tarea ----
-  const addState = ()=>page.evaluate(()=>({on:document.querySelector('#sheet').classList.contains('on'), toks:[...document.querySelectorAll('#qtoks [data-tok]')].map(t=>t.dataset.tok+':'+t.textContent.replace('×','').trim())}));
+  const addState = ()=>page.evaluate(()=>({on:document.querySelector('#sheet').classList.contains('on'), toks:[...document.querySelectorAll('#qdates .chip.on:not([data-c=none])')].map(c=>'date:'+c.textContent.trim()).concat([...document.querySelectorAll('#qtoks [data-tok]')].map(t=>t.dataset.tok+':'+t.textContent.replace('×','').trim()))})); // v0.43.0: the day is the lit chip of the row
   const typeAdd = async (title)=>{ await page.keyboard.type(title); await page.keyboard.press('Enter'); await page.waitForTimeout(250); };
   const lastTask = ()=>page.evaluate(()=>{ const x=DB.tasks[DB.tasks.length-1]; return {title:x.title, date:x.date, projectId:x.projectId}; });
   await tapSel(page, '.screen.root:not(.hidden-tab) .fab'); await page.waitForTimeout(700);
@@ -104,7 +104,7 @@ async function openRowSwipe(page, id){ await page.evaluate(s=>document.querySele
   await typeAdd('Con filtro'); lt = await lastTask(); check('b_filter_task', lt.date===TODAY && lt.projectId===P.flc, lt);
   await page.click('#sheet [data-untok=proj]'); await page.waitForTimeout(200);
   await typeAdd('Sin el proyecto'); lt = await lastTask(); check('b_untok_proj', lt.date===TODAY && !lt.projectId, lt);
-  await page.click('#sheet [data-untok=date]'); await page.waitForTimeout(200);
+  await page.click('#qdates [data-c=none]'); await page.waitForTimeout(200);
   as = await addState(); await typeAdd('Sin nada'); lt = await lastTask(); check('b_untok_date', as.toks.length===0 && !lt.date && !lt.projectId, {as, lt});
   await closeSheetNow(page);
   // Filter 'none' (Sin proyecto): today only

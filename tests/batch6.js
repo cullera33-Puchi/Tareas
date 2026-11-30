@@ -17,7 +17,7 @@ const srv = http.createServer((req,res)=>{ let p = decodeURIComponent(req.url.sp
   await page.waitForTimeout(400); r.backups = await page.evaluate(()=>BACKUPS.map(b=>b.date===todayStr()?'today:'+b.tasks:b.date));
   // 2) URL entry with ?add=
   await page.goto('http://localhost:8783/?add=Llamar%20a%20Marta%20ma%C3%B1ana'); await page.waitForTimeout(900);
-  r.urlAdd = await page.evaluate(()=>({open:document.querySelector('#sheet').classList.contains('on'), value:(document.querySelector('#sheet .titlein')||{}).value, chip:!!document.querySelector('#sheet .qbtn[data-k=date].set') /* R5: the date chip is now the lit date icon */, url:location.search}));
+  r.urlAdd = await page.evaluate(()=>({open:document.querySelector('#sheet').classList.contains('on'), value:(document.querySelector('#sheet .titlein')||{}).value, chip:!!document.querySelector('#qdates .chip.on:not([data-c=none])') /* v0.43.0: a day lit in the row */, url:location.search}));
   await page.click('#sheet [data-x=ok]'); await page.waitForTimeout(400); r.urlTask = await page.evaluate(()=>DB.tasks.map(x=>x.title+'|'+(x.date===addDays(todayStr(),1)?'tomorrow':x.date)));
   // 3) Detail title grows; reminder chips
   await page.evaluate(()=>{ addTask({title:'Hoy uno',date:todayStr()}); DB.tasks[0].title='Un título bastante largo que no cabe en una sola línea del detalle de la tarea'; save(); render(); openDetail(DB.tasks[0].id); }); await page.waitForTimeout(500);

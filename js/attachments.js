@@ -165,7 +165,7 @@ function putAttachments(list){ (list||[]).forEach(a=>{ if(!DB.attachments.some(x
 const UQ={running:false, timer:0, retry:0};
 function attFlushSoon(ms){ clearTimeout(UQ.timer); UQ.timer=setTimeout(attFlush, ms==null?400:ms); }
 async function attFlush(){ if(UQ.running||!SY||!SY.user||!SY.remote.fileUpload||!navigator.onLine||syncMissing('attachments')||cryptoLocked()||teamHold()) return; // decision 71.1: a member uploads only once encrypted // decision 63a: uploads wait for the key
-  const user=SY.user.id, todo=DB.attachments.filter(a=>!a.path&&!syncDemoId(a.id)&&inkHost(a.taskId)&&!syncDemoId(a.taskId)).map(a=>a.id); // of a task, or of a project note (its pages, js/ink.js) if(!todo.length) return;
+  const user=SY.user.id, todo=DB.attachments.filter(a=>!a.path&&!syncDemoId(a.id)&&inkHost(a.taskId)&&!syncDemoId(a.taskId)).map(a=>a.id); if(!todo.length) return; // of a task, or of a project note (its pages, js/ink.js)
   UQ.running=true; let done=0, size=0;
   try{ for(const id of todo){ if(!SY.user||SY.user.id!==user||!navigator.onLine) break; const a=att(id); if(!a||a.path||!inkHost(a.taskId)) continue;
       const blob=await FS.getFile(id).catch(()=>null); if(!blob){ if(AST.get(id)!=='none'){ AST.set(id,'none'); log('warn','Adjunto sin archivo en este dispositivo: no se puede subir', {id}); } continue; }

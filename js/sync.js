@@ -232,7 +232,9 @@ function supabaseRemote(cfg){
 function syncRemapSpaces(W, pool){ const out=[], used=new Set(), mine=W.spaces.filter(s=>INITIAL_SPACES.includes(s.id));
   const cands=(pool||W.spaces.filter(s=>!INITIAL_SPACES.includes(s.id))).slice().sort((a,b)=>(+a.order||0)-(+b.order||0)||String(a.created||'').localeCompare(String(b.created||'')));
   const pick=new Map(); mine.forEach(sp=>{ const m=cands.find(r=>!used.has(r.id) && norm(r.name).trim()===norm(sp.name).trim()); if(m){ pick.set(sp, m); used.add(m.id); } });
-  if(pool) mine.slice().sort((a,b)=>(+a.order||0)-(+b.order||0)).forEach(sp=>{ if(pick.has(sp)) return; const m=cands.find(r=>!used.has(r.id)); if(m){ pick.set(sp, m); used.add(m.id); sp.byPlace=true; } });
+  // By place only for an initial space with nothing in it (a new device): local tasks or projects never land in a space they were not made for
+  const empty=sp=>!W.projects.some(p=>p&&p.spaceId===sp.id&&!syncDemoId(p.id))&&!W.tasks.some(x=>x&&x.spaceId===sp.id&&!syncDemoId(x.id));
+  if(pool) mine.slice().sort((a,b)=>(+a.order||0)-(+b.order||0)).forEach(sp=>{ if(pick.has(sp)||!empty(sp)) return; const m=cands.find(r=>!used.has(r.id)); if(m){ pick.set(sp, m); used.add(m.id); sp.byPlace=true; } });
   mine.forEach(sp=>{ const old=sp.id, match=pick.get(sp)||null, byPlace=!!sp.byPlace; delete sp.byPlace;
     const nid=match?match.id:uid();
     if(match && W.spaces.some(s=>s!==sp && s.id===nid)) W.spaces.splice(W.spaces.indexOf(sp),1); // already here: the copy goes

@@ -166,13 +166,13 @@ async function iphone(browser){ let x;
   x = await ev(page, ()=>({cell:!!document.querySelector('.screen.root .closecell'), date:hoyAddDate()}));
   check('eve_1829', !x.cell && x.date==='2026-11-04', x);
   await page.click(rootSel('.fab')); await sheetUp(page);
-  x = await ev(page, ()=>(document.querySelector('#sheet [data-tok=date]')||{}).textContent); check('eve_1829_token', /Hoy/.test(x||''), x);
+  x = await ev(page, ()=>(document.querySelector('#qdates .chip.on:not([data-c=none])')||{}).textContent); check('eve_1829_token', /Hoy/.test(x||''), x);
   await ev(page, ()=>{ sheetGuard=null; closeSheet(); }); await sheetGone(page);
   await page.clock.setSystemTime(AT(18,31)); await ev(page, ()=>render()); await calm(page);
   x = await ev(page, ()=>({cell:(document.querySelector('.screen.root .closecell')||{}).textContent, date:hoyAddDate()}));
   check('eve_1831', /Cerrar el día/.test(x.cell||'') && x.date==='2026-11-05', x);
   await page.click(rootSel('.fab')); await sheetUp(page);
-  x = await ev(page, ()=>(document.querySelector('#sheet [data-tok=date]')||{}).textContent); check('eve_token', /Mañana/.test(x||''), x);
+  x = await ev(page, ()=>(document.querySelector('#qdates .chip.on:not([data-c=none])')||{}).textContent); check('eve_token', /Mañana/.test(x||''), x);
   await shot(page, 'i-evening-add-light');
   await page.fill('#sheet .titlein', 'Preparar la reunión'); await page.click('#sheet [data-x=ok]'); await sheetGone(page); await calm(page);
   x = await ev(page, ()=>{ const t=DB.tasks.find(q=>q.title==='Preparar la reunión'); return {d:t&&t.date, toast:document.querySelector('#toastText').textContent, inList:!!document.querySelector('.screen.root .row[data-id="'+(t&&t.id)+'"]')}; });
@@ -183,7 +183,7 @@ async function iphone(browser){ let x;
   x = await ev(page, ()=>{ const t=DB.tasks.find(q=>q.title==='Llamar a Pepe'); return {d:t&&t.date, toast:document.querySelector('#toastText').textContent}; });
   check('eve_typed_hoy', x.d==='2026-11-04' && x.toast==='Tarea añadida', x);
   // Todas proposes no date, as before
-  x = await ev(page, ()=>{ DB.settings.filter='todas'; render(); addFromList(); const tok=document.querySelector('#sheet [data-tok=date]'); sheetGuard=null; closeSheet(); DB.settings.filter='hoy'; render(); return !tok; });
+  x = await ev(page, ()=>{ DB.settings.filter='todas'; render(); addFromList(); const tok=document.querySelector('#qdates .chip.on:not([data-c=none])'); sheetGuard=null; closeSheet(); DB.settings.filter='hoy'; render(); return !tok; });
   check('eve_todas', x); await sheetGone(page);
 
   /* ---------- 6. Close the day ---------- */

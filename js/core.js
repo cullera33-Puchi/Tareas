@@ -2,7 +2,7 @@
 /* Tareas. Core: version, log, utilities, data (DB in localStorage), UI state, Deshacer toast and the task actions.
    A classic script: index.html loads every file of js/ in order and they share their global names. Only declarations and
    listeners run at load; the start itself (first screen, timers, sync, service worker) is in boot.js, the last file. */
-const APP_VERSION = '0.42.1';
+const APP_VERSION = '0.43.0';
 let pendingSW = null; // service worker installed and waiting to take over
 let updateRequested = false; // the user asked for the waiting worker to take over
 
@@ -626,7 +626,7 @@ function waitUndo(id, o){ const x=task(id); if(!x) return; const p={status:o.sta
 function setWaiting(id, who, date){ const x=task(id); if(!x||x.status==='done') return; const old=waitSnap(x), was=x.status==='waiting';
   const p=x.share ? Object.assign(date!==undefined&&date!==x.date?{date}:{}, {status:'waiting', waitingFor:personName(who)}) // v0.40.0: a shared task's review day is this person's own; its common date and counts stay
     : Object.assign(date!==undefined&&date!==x.date ? dayPatch(x, date, {status:'waiting'}) : {}, {status:'waiting', waitingFor:personName(who), carried:false}); if(x.focus) p.focus=null;
-  releaseHold(id); let nc=null; batch(()=>{ nc=p.waitingFor?ensureContact(p.waitingFor):null; updTask(id, p); }); haptic(8); // decision 48c: a new name becomes a contact log('info', was?'Por confirmar cambiada':'Por confirmar', {date:x.date});
+  releaseHold(id); let nc=null; batch(()=>{ nc=p.waitingFor?ensureContact(p.waitingFor):null; updTask(id, p); }); haptic(8); log('info', was?'Por confirmar cambiada':'Por confirmar', {date:x.date}); // decision 48c: a new name becomes a contact
   const when=x.date&&x.date>todayStr()?', revisar '+dayWords(x.date):x.date?', revisar hoy':'';
   toast('Por confirmar'+(x.waitingFor?', esperando a '+x.waitingFor:'')+when, ()=>batch(()=>{ waitUndo(id, old); dropContact(nc); save(); })); }
 // Volver a pendiente: the task comes back to the lists as it was before it waited (a past date becomes today, carried, as rollOver)

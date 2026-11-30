@@ -17,7 +17,7 @@ const srv = http.createServer((req,res)=>{ let p = decodeURIComponent(req.url.sp
   await page.click('.fab'); await page.waitForTimeout(250);
   r.appDimmed = await page.$eval('#app', e=>e.classList.contains('sheet-open'));
   await page.type('#sheet .titlein','Llamar a Marta mañana'); await page.waitForTimeout(50);
-  /* R5: chips live in the strip of the date icon; the recognised date lights the icon and the chip in the strip */ await page.click('#sheet .qbtn[data-k=date]'); r.chipAuto = await page.$eval('#sheet [data-c=man]', e=>e.classList.contains('on')) && await page.$eval('#sheet .qbtn[data-k=date]', e=>e.classList.contains('set'));
+  /* R5: chips live in the strip of the date icon; the recognised date lights the icon and the chip in the strip */ /* v0.43.0: the day row is always in view */ r.chipAuto = await page.$eval('#sheet [data-c=man]', e=>e.classList.contains('on'));
   await page.keyboard.press('Enter'); await page.waitForTimeout(250);
   r.stillOpen = await page.$eval('#sheet', e=>e.classList.contains('on')); r.hint1 = await page.$eval('#addHint', e=>e.textContent);
   await page.type('#sheet .titlein','Enviar acta el 12'); await page.keyboard.press('Enter'); await page.waitForTimeout(200);

@@ -169,6 +169,8 @@ body.desktop .toast{left:auto;right:28px;bottom:28px;width:360px;}
 .seg{display:flex;background:var(--fill);border-radius:9px;padding:2px;margin:0 0 12px;}
 .seg button{flex:1;height:28px;border-radius:7px;font-size:0.765rem;font-weight:500;color:var(--ink);}
 .seg button.on{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.12);font-weight:600;}
+.seg button:disabled{cursor:default;color:var(--ink2);} /* the theme with the e-ink setting on: always light */
+.seg button:disabled.on{color:var(--ink);}
 .seg button .n{font-weight:400;color:var(--ink2);margin-left:5px;font-size:.765rem;}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .seg button.on{background:#636366;}:root:not([data-theme="light"]) .seg button.on .n{color:rgba(235,235,245,.6);}}
 :root[data-theme="dark"] .seg button.on{background:#636366;}
@@ -401,6 +403,7 @@ html.kbup body:not(.desktop) .wsheet .pplist{max-height:134px;}
 .qstrip .chip{height:36px;border-radius:18px;}
 .qstrip.calon{display:block;overflow:visible;margin:10px 0 0;padding:0;}
 .qstrip .cal{margin:0;}
+.qstrip.qdates{margin-top:10px;} /* v0.43.0: the day, always in view under the title */
 .qbar{display:flex;align-items:center;gap:2px;margin:8px -8px 0;}
 .qbtn{width:44px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:12px;color:var(--ink2);flex:none;}
 .qbtn svg{width:22px;height:22px;}

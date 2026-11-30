@@ -19,7 +19,7 @@ const srv = http.createServer((req,res)=>{ let p = decodeURIComponent(req.url.sp
   await page.screenshot({path:'01-home.png'});
   // Add a task via the quick-add sheet
   await page.click('.fab'); await page.waitForTimeout(400);
-  await page.fill('#sheet .titlein','Preparar comité de seguimiento'); /* R5: date options live in the strip of the date icon */ await page.click('#sheet .qbtn[data-k=date]'); /* decision 27b: the + in Hoy already proposes today (a tap on the lit Hoy chip would clear it) */ await page.locator('#sheet [data-c=hoy]:not(.on)').click({timeout:1500}).catch(()=>{}); await page.click('#sheet [data-x=ok]'); await page.waitForTimeout(400);
+  await page.fill('#sheet .titlein','Preparar comité de seguimiento'); /* R5: date options live in the strip of the date icon */ /* v0.43.0: the day row is always in view */ /* decision 27b: the + in Hoy already proposes today (a tap on the lit Hoy chip would clear it) */ await page.locator('#sheet [data-c=hoy]:not(.on)').click({timeout:1500}).catch(()=>{}); await page.click('#sheet [data-x=ok]'); await page.waitForTimeout(400);
   const rows = await page.$$eval('.screen.root[data-root=tareas] .group .row', r=>r.length);
   await page.screenshot({path:'02-task.png'});
   // Open detail and go back

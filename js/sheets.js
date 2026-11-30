@@ -306,7 +306,7 @@ const DONE_KEEP_DAYS=30;
 function sweepDone(){ const t=todayStr(); if(DB.settings.doneSweep&&DB.settings.doneSweep>=t) return 0; // done today (or a clock set back)
   try{ if(localStorage.getItem('tareas-switching')) return 0; }catch(e){} if(SY&&syncOtherOwner()) return 0; // another account's data on this device: not touched
   const cut=Date.now()-DONE_KEEP_DAYS*864e5, old=DB.tasks.filter(x=>x&&x.status==='done'&&!x.share&&x.completed&&Date.parse(x.completed)<cut&&Date.parse(x.modified||x.completed)<cut).map(x=>x.id);
-  DB.settings.doneSweep=t; if(!old.length){ save(); return 0; }
+  DB.settings.doneSweep=t; if(!old.length) return 0; // nothing to delete: no write now (the mark goes with the next save), so no other window is woken
   removeTasks(old); log('info','Completadas de hace más de '+DONE_KEEP_DAYS+' días eliminadas', {n:old.length});
   if(busyEditing()||touchDrag) staleView=true; else render(); return old.length; }
 function removeTasks(ids){ const set=new Set(ids); DB.tasks=DB.tasks.filter(x=>!set.has(x.id)); DB.voiceNotes=DB.voiceNotes.filter(v=>!set.has(v.taskId)); cutAttachments(set); cutSteps(set); save(); }

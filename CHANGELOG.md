@@ -1,12 +1,17 @@
 # Registro de cambios
 
-## v0.44.0. Borrar personas del Equipo al momento (4 de diciembre de 2026)
+## v0.44.0. Borrar personas del Equipo al momento y revisión del registro (4 de diciembre de 2026)
 
 Pedido por Enric: las personas a las que se quita el acceso no se podían borrar de la lista de Equipo. Elegido por Enric: «Borrar ahora», con la migración aplicada por Claude.
 
 - Migración `0021_team_delete.sql`: función `tareas_team_delete`, solo para el administrador y nunca sobre él. Una invitación que nadie ha usado (sin cuenta enlazada, sin datos) se borra al momento, tenga o no el acceso quitado. Quien llegó a entrar solo se borra con el acceso ya quitado: la función adelanta los 30 días (`revoked` pasa a hace 30 días y 1 segundo) y `send-reminders`, en la siguiente o las dos siguientes pasadas, borra sus archivos y después sus filas y su cuenta, como a los 30 días. Si sigue con acceso, el servidor lo rechaza (`tareas_team_active`). Queda en `team_log` (`deleted` o `delete_requested`, con la fecha real en que se quitó el acceso). Mientras se borra, invitar de nuevo ese correo sigue rechazado (`tareas_team_removing`). Sin cambios en tablas ni en `send-reminders`.
 - Ficha de la persona en Ajustes, Equipo (`memberSheet`, `deleteAsk` en `js/team.js`): sin acceso, «Invitar de nuevo» y «Borrar ahora»; invitada sin haber entrado, «Anular invitación» en lugar de «Quitar acceso». Confirmación previa que dice qué se borra; sin Deshacer. La lista dice «Borrando» mientras el servidor borra (`teamRemoving`). «Quitar acceso» avisa de que se puede borrar antes desde la ficha.
 - Página de privacidad: los datos de quien pierde el acceso se borran a los 30 días o antes, si el administrador lo borra.
+- Registro de Enric del 4 de diciembre (sin errores de la app; un fallo deducido y ruido):
+  - Borrado de completadas (`sweepDone`): con sesión iniciada, se hacía antes de la primera sincronización del día, con los datos de la víspera. Una tarea completada hace más de 30 días que se hubiera reabierto en otro dispositivo se habría borrado igual, porque el borrado lleva la hora de ese momento y gana. Ahora, con sesión, solo se borra en los 2 minutos siguientes a una pasada que ha ido bien (`SWEEP_FRESH`, `SY.okAt`), y cada pasada correcta lanza la copia diaria y el borrado si faltan (`sweepAfterSync`). Sin sesión, como antes. La diferencia entre «eliminadas 19» y «borradas 17» del registro es normal: el ordenador ya había borrado dos.
+  - Tiempo real: el corte «transport failure» que da iOS al volver de segundo plano no se anota si la app está oculta o lleva menos de 15 segundos a la vista (`SY.shownAt`); la línea «Sincronización (vuelta)» ya dice que volvió. Tres fallos seguidos siguen avisando.
+  - Teclado: las medidas solo se anotan cuando la hoja tiene que subir o no cabe; con iOS 26 la ventana se encoge con el teclado y la hoja cabe, así que ya no aparecen en cada alta.
+- Prueba `rm-B`: «Otro día» elegía hoy más 3 días, que un viernes es el lunes y enciende «Próx. semana»; ahora elige un día que no sea viernes ni lunes. Pruebas nuevas en `rm-DS` (borrado tras la pasada) y `rm-LA` (corte al volver sin anotar).
 - `all.sql`, `check.sql` (fila 55) y `supabase/README.md` con la 0021. Pruebas en `rm-TM`: reglas de la función en PGlite (solo el administrador, nunca él, invitación, persona con acceso quitado, borrado posterior por `tareas_team_remove`) y la ficha en la app con el servidor simulado.
 
 ## v0.43.0. Día al crear, borrado de completadas y revisión de las últimas versiones (30 de noviembre de 2026)

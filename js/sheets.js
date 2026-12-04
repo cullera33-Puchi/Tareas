@@ -302,13 +302,16 @@ function addMany(lines, base, extra){ const ids=[]; batch(()=>{ lines.forEach(l0
   ids.push(addTask(Object.assign({title:r.title, date:r.date, projectId:r.projectId, priority:r.priority, reminder:r.reminder}, r.estimate?{estimate:r.estimate}:{}, w.who?{responsible:w.who}:{}, extra||{})).id); }); }); haptic(8); return ids; }
 // v0.43.0 (Enric, 30 November): a completed task goes 30 days after it was completed and last changed, on every device (the deletion syncs),
 // with its steps, voice notes, photos and audios. Shared tasks stay: they are not only this person's. Once a day, after the day's local copy
-const DONE_KEEP_DAYS=30;
+const DONE_KEEP_DAYS=30, SWEEP_FRESH=120e3; // v0.44.0: signed in, only within 2 minutes of a pass that went well (sweepAfterSync)
 function sweepDone(){ const t=todayStr(); if(DB.settings.doneSweep&&DB.settings.doneSweep>=t) return 0; // done today (or a clock set back)
   try{ if(localStorage.getItem('tareas-switching')) return 0; }catch(e){} if(SY&&syncOtherOwner()) return 0; // another account's data on this device: not touched
+  if(SY&&SY.user&&SY.remote&&!(SY.okAt&&Date.now()-SY.okAt<SWEEP_FRESH)) return 0; // v0.44.0 (Enric's log of 4 December): it ran before the day's first pull, so a task reopened on another device since could go
   const cut=Date.now()-DONE_KEEP_DAYS*864e5, old=DB.tasks.filter(x=>x&&x.status==='done'&&!x.share&&x.completed&&Date.parse(x.completed)<cut&&Date.parse(x.modified||x.completed)<cut).map(x=>x.id);
   DB.settings.doneSweep=t; if(!old.length) return 0; // nothing to delete: no write now (the mark goes with the next save), so no other window is woken
   removeTasks(old); log('info','Completadas de hace más de '+DONE_KEEP_DAYS+' días eliminadas', {n:old.length});
   if(busyEditing()||touchDrag) staleView=true; else render(); return old.length; }
+// v0.44.0: after each pass that went well, the day's copy and the sweep if they are still to do, with the data just pulled
+function sweepAfterSync(){ SY.okAt=Date.now(); if((DB.settings.doneSweep||'')<todayStr()) queueDailyBackup(); }
 function removeTasks(ids){ const set=new Set(ids); DB.tasks=DB.tasks.filter(x=>!set.has(x.id)); DB.voiceNotes=DB.voiceNotes.filter(v=>!set.has(v.taskId)); cutAttachments(set); cutSteps(set); save(); }
 /* New or edited project */
 function projectSheet(id){

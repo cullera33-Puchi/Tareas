@@ -49,14 +49,15 @@ const kbShrunk=()=>!UI.wide && screen.height>0 && innerHeight < screen.height*0.
 if(window.visualViewport){ const vv=window.visualViewport; const f=()=>{ const kb=Math.max(0, innerHeight - vv.height - vv.offsetTop); kbNow=kb; document.documentElement.style.setProperty('--kb', kb+'px'); document.documentElement.style.setProperty('--vvh', Math.round(Math.min(innerHeight, vv.height))+'px'); document.documentElement.classList.toggle('kbup', kb>=60||kbShrunk()); if(kb>=60) sheet.classList.remove('top'); }; vv.addEventListener('resize',f); vv.addEventListener('scroll',f); f(); }
 // Some iOS versions do not shrink the visual viewport of an installed web app when the keyboard opens: --kb stays 0 and a
 // bottom sheet stays hidden behind the keyboard. If a field in the sheet has the focus and no keyboard has been reported
-// shortly after, the sheet moves to the top of the screen. The measures are logged once per launch to tune this on the device.
+// shortly after, the sheet moves to the top of the screen. The measures are logged (four times per launch at most) only when the sheet
+// moves or does not fit above the window (v0.44.0: a sheet that fits is no news).
 let kbLogs=0;
 function kbFallback(when){ if(UI.wide||!sheet.classList.contains('on')) return; const ae=document.activeElement;
   if(!ae||!sheet.contains(ae)||!/^(INPUT|TEXTAREA)$/.test(ae.tagName)||/^(date|time|datetime-local|checkbox|file)$/.test(ae.type||'')) return;
   const vv=window.visualViewport, shrunk=kbShrunk();
   document.documentElement.classList.toggle('kbup', kbNow>=60||shrunk);
   const top = when==='late' && kbNow<60 && !shrunk; // decided only once the keyboard has settled
-  if(kbLogs<4){ kbLogs++; const r=sheet.getBoundingClientRect(); log('info','Teclado ('+when+'): pantalla '+screen.height+', ventana '+innerHeight+', visible '+(vv?Math.round(vv.height):'?')+', desplazado '+(vv?Math.round(vv.offsetTop):'?')+', scroll '+Math.round(scrollY)+', teclado '+Math.round(kbNow)+', hoja '+Math.round(r.top)+' a '+Math.round(r.bottom)+(top?', hoja arriba':'')); }
+  const r=sheet.getBoundingClientRect(); if(kbLogs<4&&(top||r.bottom>innerHeight+2)){ kbLogs++; log('info','Teclado ('+when+'): pantalla '+screen.height+', ventana '+innerHeight+', visible '+(vv?Math.round(vv.height):'?')+', desplazado '+(vv?Math.round(vv.offsetTop):'?')+', scroll '+Math.round(scrollY)+', teclado '+Math.round(kbNow)+', hoja '+Math.round(r.top)+' a '+Math.round(r.bottom)+(top?', hoja arriba':'')); }
   if(top) sheet.classList.add('top'); }
 sheet.addEventListener('focusin', ()=>{ setTimeout(()=>kbFallback('early'), 400); setTimeout(()=>kbFallback('late'), 1200); });
 sheet.addEventListener('focusout', ()=>{ setTimeout(()=>{ if(!sheet.contains(document.activeElement)){ sheet.classList.remove('top'); if(!(kbNow>=60)) document.documentElement.classList.remove('kbup'); } }, 60); });

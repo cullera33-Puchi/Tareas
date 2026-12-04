@@ -96,7 +96,7 @@ const paste = (page, sel, text) => page.$eval(sel, (el,t)=>{ const dt=new DataTr
   check('R5_tokenRemove', r.untok.toks===0 && r.untok.none && r.untok.focused, r.untok);
   // Otra fecha: a calendar inside the strip, still with the focus in the field
   await page.tap('#qdates [data-c=fecha]'); await page.waitForTimeout(100);
-  const d3 = await page.evaluate(()=>addDays(todayStr(),3));
+  const d3 = await page.evaluate(()=>{ for(let i=2;i<7;i++){ const d=addDays(todayStr(),i), w=new Date(d+'T12:00').getDay(); if(w!==1&&w!==5) return d; } }); // not a Friday or a Monday: those are Viernes and Próx. semana, which light instead (a Friday's +3 is the next Monday)
   r.cal = await page.evaluate(()=>({ cal:!!document.querySelector('#qstrip .cal'), focused:document.activeElement===document.querySelector('#sheet .titlein') }));
   await page.tap('#qstrip [data-d="'+d3+'"]'); await page.waitForTimeout(100);
   r.cal.after = await page.evaluate(()=>({ tok:(document.querySelector('#qdates [data-c=fecha].on')||{}).textContent, strip:getComputedStyle(document.querySelector('#qstrip')).display, focused:document.activeElement===document.querySelector('#sheet .titlein') }));

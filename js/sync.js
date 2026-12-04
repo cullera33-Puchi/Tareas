@@ -204,6 +204,7 @@ function supabaseRemote(cfg){
     async teamInvite(email, name){ const {data, error}=await db().rpc('tareas_team_invite', {p_email:email, p_name:name}); if(error) throw error; return data; },
     async teamQuota(id, quota){ const {error}=await db().rpc('tareas_team_quota', {p_id:id, p_quota:quota}); if(error) throw error; },
     async teamRevoke(id){ const {error}=await db().rpc('tareas_team_revoke', {p_id:id}); if(error) throw error; },
+    async teamDelete(id){ const {data, error}=await db().rpc('tareas_team_delete', {p_id:id}); if(error) throw error; return data; }, // 0021: 'deleted', 'removing' or 'gone'
     // «Avisar a…»: inserted without reading it back; the server's «too soon» comes as an error whose details say until when
     async noticeSend(row){ const {error}=await db().from('team_notices').insert(row); if(error) throw error; },
     async noticeList(uid){ return rows(await db().from('team_notices').select('id,sender_id,payload,created').eq('recipient_id', uid).is('taken', null).is('dismissed', null).order('created', {ascending:true}).limit(200)); },

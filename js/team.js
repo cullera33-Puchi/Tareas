@@ -397,7 +397,8 @@ async function teamInboxOpen(){ const out=[]; for(const f of TM.inboxRaw||[]){ c
     let body=had?had.body:null; if(!body){ try{ body=await teamOpen(f.payload, 'feedback'); }catch(e){ body=null; } }
     out.push({id:f.id, kind:f.kind, status:f.status, created:f.created, from:f.sender_id, body}); }
   TM.inbox=out; }
-const memberState = m => m.revoked?'Sin acceso':!m.joined?'Invitado':m.last_access?syncAgo(m.last_access):'Sin entrar';
+const teamRemoving = m => !!m.revoked&&Date.parse(m.revoked)+30*864e5<=Date.now(); // past the 30 days (or deleted at once, 0021): the server is deleting their data
+const memberState = m => m.revoked?(teamRemoving(m)?'Borrando':'Sin acceso'):!m.joined?'Invitado':m.last_access?syncAgo(m.last_access):'Sin entrar';
 function teamSectionHTML(dev){ if(!teamOn()) return '';
   const used=TM.me?TM.me.used||0:0, q=TM.me?TM.me.quota:null, chev=I.chev.replace('<svg','<svg class="chev"');
   const store='<div class="cell"><span class="lbl">Almacenamiento</span><span class="val'+(teamFull()||TM.noSpace?' warn':'')+'">'+(q==null?fmtMB(used)+', sin límite':fmtMB(used)+' de '+fmtMB(q))+'</span></div>';
@@ -440,14 +441,14 @@ function memberSheet(id){ const m=(TM.list||[]).find(o=>o.id===id); if(!m) retur
     cell('Correo', esc(m.email))+cell('Último acceso', esc(m.last_access?syncAgo(m.last_access):m.joined?'Sin datos':'Todavía no ha entrado'))+
     (me?'':cell('Cifrado', m.has_key?'Activado':'Sin activar'))+cell('Almacenamiento', esc(m.quota==null?fmtMB(m.used)+', sin límite':fmtMB(m.used)+' de '+fmtMB(m.quota)), m.quota!=null&&m.used>=m.quota?'warn':'')+
     (me||m.revoked?'':'<button class="cell" data-mq><span class="lbl">Cupo</span><span class="val">'+esc(m.quota==null?'Sin límite':fmtMB(m.quota))+'</span>'+I.chev.replace('<svg','<svg class="chev"')+'</button>')+'</div>'+
-    (m.revoked&&Date.parse(del)<=Date.now()?'<div class="footnote">Sin acceso desde el '+esc(crDay(m.revoked))+'. '+TEAM_REMOVING+'.</div>':
-     m.revoked?'<div class="footnote">Sin acceso desde el '+esc(crDay(m.revoked))+'. Sus datos se borran el '+esc(crDay(del))+'.</div><button class="wback" data-x="again">Invitar de nuevo</button>':
+    (teamRemoving(m)?'<div class="footnote">'+TEAM_REMOVING+'.</div>':
+     m.revoked?'<div class="footnote">Sin acceso desde el '+esc(crDay(m.revoked))+'. '+(m.joined?'Sus datos se borran el '+esc(crDay(del))+'.':'No llegó a entrar.')+'</div><button class="wback" data-x="again">Invitar de nuevo</button><button class="wback red" data-x="delete">Borrar ahora</button>':
      me?'<div class="footnote">Eres el administrador. No tienes límite de almacenamiento salvo que lo cambies.</div><button class="wback" data-mq>Cupo: '+esc(m.quota==null?'sin límite':fmtMB(m.quota))+'</button>':
-     '<button class="wback" data-x="resend">Enviar la invitación otra vez</button><button class="wback red" data-x="revoke">Quitar acceso</button>')+'</div>', s=>{
+     '<button class="wback" data-x="resend">Enviar la invitación otra vez</button>'+(m.joined?'<button class="wback red" data-x="revoke">Quitar acceso</button>':'<button class="wback red" data-x="delete">Anular invitación</button>'))+'</div>', s=>{
     s.onclick=e=>{ const q=e.target.closest('[data-mq]'); if(q){ quotaMenu(m, q.querySelector('.val')||q); return; }
       const b=e.target.closest('[data-x]'); if(!b) return; const x=b.dataset.x;
       if(x==='cancel'){ closeSheet(); return; } if(x==='resend'){ closeSheet(); setTimeout(()=>inviteShareSheet(m.email, m.name), 520); return; }
-      if(x==='again'){ closeSheet(); teamReinvite(m); return; } if(x==='revoke'){ closeSheet(); setTimeout(()=>revokeAsk(m), UI.wide?0:520); } }; }); }
+      if(x==='again'){ closeSheet(); teamReinvite(m); return; } if(x==='revoke'||x==='delete'){ closeSheet(); setTimeout(()=>(x==='revoke'?revokeAsk:deleteAsk)(m), UI.wide?0:520); } }; }); }
 function quotaMenu(m, src){ const cur=m.quota;
   popMenu({anchor:src, align:'right', groups:[QUOTAS.map(v=>({label:fmtMB(v), on:cur===v, fn:()=>setQuota(m, v)})), [{label:'Sin límite', on:cur==null, fn:()=>setQuota(m, null)}]]}); }
 async function setQuota(m, v){ if(!navigator.onLine){ toast('Sin conexión'); return; }
@@ -456,9 +457,17 @@ async function setQuota(m, v){ if(!navigator.onLine){ toast('Sin conexión'); re
   if(m.user_id===(SY.user&&SY.user.id)||m.role==='admin'){ TM.force=true; syncRun('equipo'); }
   const now=(TM.list||[]).find(o=>o.id===m.id); if(now&&sheet.classList.contains('on')&&sheet.querySelector('.msheet')) memberSheet(now.id); }
 function revokeAsk(m){ const n=m.name||m.email;
-  confirmSheet('Quitar acceso', n+' dejará de poder entrar al momento, sin recibir ningún aviso. Sus datos se borran a los 30 días. No se puede deshacer; para devolverle el acceso tendrás que invitarle de nuevo.', async()=>{
+  confirmSheet('Quitar acceso', n+' dejará de poder entrar al momento, sin recibir ningún aviso. Sus datos se borran a los 30 días, o antes con «Borrar ahora» en su ficha. No se puede deshacer; para devolverle el acceso tendrás que invitarle de nuevo.', async()=>{
     try{ await SY.remote.teamRevoke(m.id); }catch(e){ toast(syncOffline(e)?'Sin conexión':'No se pudo quitar el acceso'); log('warn','Equipo: acceso no quitado: '+(e&&e.message||e)); return; }
     log('info','Equipo: acceso quitado'); toast('Acceso quitado a '+n); TM.dirForce=true; await teamListLoad(true); }, 'Quitar acceso'); }
+// Deleting someone at once (0021, Enric, 1 December): an invitation nobody used leaves the list now; someone who signed in, once
+// their access is removed, has their data, files and account deleted by the server a minute or two later, as at 30 days
+function deleteAsk(m){ const n=m.name||m.email, inv=!m.joined, active=!m.revoked;
+  confirmSheet(inv&&active?'Anular invitación':'Borrar ahora', inv?(active?'La invitación de '+n+' deja de valer y sale de la lista. Para darle acceso más adelante, invítale de nuevo.':n+' sale de la lista. No llegó a entrar, así que no tiene datos que borrar.'):
+    'Se borran ya las tareas, notas, fotos y audios de '+n+', sus sugerencias y su cuenta, y sale de la lista en uno o dos minutos. No se puede deshacer, ni recuperar sus datos invitándole de nuevo.', async()=>{
+    let res; try{ res=await SY.remote.teamDelete(m.id); }catch(e){ const msg=String(e&&e.message||e);
+      toast(syncOffline(e)?'Sin conexión':/tareas_team_active/.test(msg)?'Ya ha entrado: quítale el acceso antes de borrarle':'No se pudo borrar'); log('warn','Equipo: persona no borrada: '+msg); await teamListLoad(true); return; }
+    log('info','Equipo: persona borrada', {res, entro:!inv}); toast(res==='removing'?'Se están borrando los datos de '+n:inv&&active?'Invitación anulada':n+' ya no está en la lista'); TM.dirForce=true; await teamListLoad(true); }, inv&&active?'Anular invitación':'Borrar'); }
 // The server refuses to give back the access of someone whose data are being deleted (removed more than 30 days ago): a new invitation once it ends
 const TEAM_REMOVING='Se está borrando. Invítale de nuevo cuando termine';
 const inviteErr = e => /tareas_team_removing/.test(String(e&&e.message||e))?TEAM_REMOVING:/bad_email/.test(String(e&&e.message||e))?'Escribe un correo válido':syncOffline(e)?'Sin conexión':'No se pudo invitar';

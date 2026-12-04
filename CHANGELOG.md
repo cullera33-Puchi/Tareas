@@ -1,5 +1,14 @@
 # Registro de cambios
 
+## v0.44.0. Borrar personas del Equipo al momento (4 de diciembre de 2026)
+
+Pedido por Enric: las personas a las que se quita el acceso no se podían borrar de la lista de Equipo. Elegido por Enric: «Borrar ahora», con la migración aplicada por Claude.
+
+- Migración `0021_team_delete.sql`: función `tareas_team_delete`, solo para el administrador y nunca sobre él. Una invitación que nadie ha usado (sin cuenta enlazada, sin datos) se borra al momento, tenga o no el acceso quitado. Quien llegó a entrar solo se borra con el acceso ya quitado: la función adelanta los 30 días (`revoked` pasa a hace 30 días y 1 segundo) y `send-reminders`, en la siguiente o las dos siguientes pasadas, borra sus archivos y después sus filas y su cuenta, como a los 30 días. Si sigue con acceso, el servidor lo rechaza (`tareas_team_active`). Queda en `team_log` (`deleted` o `delete_requested`, con la fecha real en que se quitó el acceso). Mientras se borra, invitar de nuevo ese correo sigue rechazado (`tareas_team_removing`). Sin cambios en tablas ni en `send-reminders`.
+- Ficha de la persona en Ajustes, Equipo (`memberSheet`, `deleteAsk` en `js/team.js`): sin acceso, «Invitar de nuevo» y «Borrar ahora»; invitada sin haber entrado, «Anular invitación» en lugar de «Quitar acceso». Confirmación previa que dice qué se borra; sin Deshacer. La lista dice «Borrando» mientras el servidor borra (`teamRemoving`). «Quitar acceso» avisa de que se puede borrar antes desde la ficha.
+- Página de privacidad: los datos de quien pierde el acceso se borran a los 30 días o antes, si el administrador lo borra.
+- `all.sql`, `check.sql` (fila 55) y `supabase/README.md` con la 0021. Pruebas en `rm-TM`: reglas de la función en PGlite (solo el administrador, nunca él, invitación, persona con acceso quitado, borrado posterior por `tareas_team_remove`) y la ficha en la app con el servidor simulado.
+
 ## v0.43.0. Día al crear, borrado de completadas y revisión de las últimas versiones (30 de noviembre de 2026)
 
 Pedido por Enric: elegir el día al crear una tarea, borrar las completadas antiguas y revisar el código tras las notas a mano. Elegido por Enric: fechas siempre a la vista y borrado a los 30 días.

@@ -1,6 +1,6 @@
 require('./lib/out.js'); // outputs (screenshots, downloads) go to tests/out
 // v0.43.0 (Enric, 30 November): completed tasks go 30 days after they were completed and last changed, once a day after the day's local copy,
-// with their steps and attachments; shared tasks stay. Port 8841.
+// with their steps and attachments; shared tasks stay. v0.44.0: signed in, only right after a pass that went well. Port 8841.
 const H = require('./lib/pdharness.js'); const { ev, until, settle } = H;
 const PORT = 8841;
 const r={}, fails=[], errors=[]; const check=(name, ok, info)=>{ r[name]=ok?true:(info===undefined?false:info); if(!ok) fails.push(name); };
@@ -30,6 +30,18 @@ const SEED = () => ({ spaces:[{id:'trabajo',name:'Trabajo',order:0,created:T0},{
     // A second run on the same day does nothing; the next day a task that has turned 30 days goes
     x = await ev(page, ()=>{ const a=sweepDone(); DB.tasks.find(o=>o.id==='recent').completed=new Date(Date.now()-31*864e5).toISOString(); DB.tasks.find(o=>o.id==='recent').modified=DB.tasks.find(o=>o.id==='recent').completed; const b=sweepDone(); DB.settings.doneSweep='2000-01-01'; const c=sweepDone(); return {a, b, c, tasks:DB.tasks.map(o=>o.id).sort()}; });
     check('sweep_daily', x.a===0 && x.b===0 && x.c===1 && x.tasks.join()==='edited,open,shared', x);
+    // v0.44.0 (Enric's log of 4 December): signed in, the sweep waits for a pass that went well (the data just pulled, so a task reopened on
+    // another device is not deleted with a stale copy); without a fresh pass it does nothing and leaves the day to do
+    x = await ev(page, ()=>{ const ago=d=>new Date(Date.now()-d*864e5).toISOString(); DB.tasks.push(Object.assign({}, DB.tasks.find(o=>o.id==='edited'), {id:'old2', completed:ago(40), modified:ago(40)})); DB.settings.doneSweep='2000-01-01';
+      const had=SY; if(!SY) SY={user:null, remote:null, timer:null}; const u=SY.user, rm=SY.remote, ok=SY.okAt; SY.user={id:'u-test', email:''}; SY.remote=rm||{}; // without config.js there is no SY: a stand-in
+      SY.okAt=0; const a=sweepDone(), markA=DB.settings.doneSweep; SY.okAt=Date.now()-3*60e3; const b=sweepDone(), markB=DB.settings.doneSweep;
+      SY.okAt=Date.now(); const c=sweepDone(), markC=DB.settings.doneSweep; clearTimeout(SY.timer); SY.user=u; SY.remote=rm; SY.okAt=ok; if(!had) SY=null;
+      return {a, markA, b, markB, c, markC:markC===todayStr(), tasks:DB.tasks.map(o=>o.id).sort()}; });
+    check('sweep_after_pull', x.a===0 && x.markA==='2000-01-01' && x.b===0 && x.markB==='2000-01-01' && x.c===1 && x.markC && x.tasks.join()==='edited,open,shared', x);
+    // and a pass that went well runs it (after the day's copy), once
+    x = await ev(page, ()=>{ const ago=d=>new Date(Date.now()-d*864e5).toISOString(); DB.tasks.push(Object.assign({}, DB.tasks.find(o=>o.id==='edited'), {id:'old3', completed:ago(40), modified:ago(40)})); DB.settings.doneSweep='2000-01-01'; const had=SY; if(!SY) SY={user:null, remote:null}; sweepAfterSync(); const okd=SY.okAt>Date.now()-5000; if(!had) SY=null; return okd; });
+    const after = await until(page, ()=>DB.settings.doneSweep===todayStr()&&!DB.tasks.some(o=>o.id==='old3'), null, 8000);
+    check('sweep_after_sync_runs', x && after, await ev(page, ()=>({mark:DB.settings.doneSweep, tasks:DB.tasks.map(o=>o.id)})));
     await ctx.close();
   }catch(e){ fails.push('exception'); errors.push(String(e&&e.stack||e)); }
   console.log(JSON.stringify({r, fails, errors}, null, 1));

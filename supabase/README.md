@@ -60,5 +60,6 @@ Desde la 0016, una tarea se puede compartir con miembros del Equipo: es la misma
 | `migrations/0018_shared_comments.sql` | Tareas compartidas: comentarios, recordatorios por la app y día de revisión propio de «Por confirmar» | v0.40.0 |
 | `migrations/0019_shared_delete_fix.sql` | Tareas compartidas: marcar como eliminada una fila de las tablas compartidas sin que falle la sincronización | v0.40.1 |
 | `migrations/0020_shared_comment_upsert.sql` | Tareas compartidas: marcar como visto un recordatorio por la app sin que falle la sincronización | v0.40.1 |
+| `migrations/0021_team_delete.sql` | Equipo: borrar a una persona al momento, sin esperar 30 días (una invitación sin usar sale de la lista; los datos de quien entró se borran en uno o dos minutos) | v0.44.0 |
 
-`all.sql` es la suma de las veinte en orden. Las claves de la app (URL y clave pública) no van aquí: están en los secretos del repositorio de GitHub.
+`all.sql` es la suma de las veintiuna en orden. Las claves de la app (URL y clave pública) no van aquí: están en los secretos del repositorio de GitHub.

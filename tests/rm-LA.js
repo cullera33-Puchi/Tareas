@@ -2,7 +2,8 @@ require('./lib/out.js'); // outputs (screenshots, downloads) go to tests/out
 // v0.37.2, batch A of the usability and performance review. Port 8833. Against the team's fake (tests/lib/team-fake.js).
 //  1. The tables of a pass are asked for at once: more than one pull is in flight together.
 //  2. A save with nothing to send (a view setting) runs no pass once the last one went well; a real change still goes up.
-//  3. Realtime: «transport failure», the cut iOS gives on coming back from the background, is logged as info.
+//  3. Realtime: «transport failure», the cut iOS gives on coming back from the background, is logged as info (v0.44.0: not at all right
+//     after coming back; three in a row still warn).
 //  4. iPhone, keyboard up: a bottom sheet is held to the height that shows (--vvh) and the person list of Por confirmar is 134 px.
 //  5. Detail: empty notes open at two lines, take the usual height on focus and do not shrink on leaving.
 //  6. Desktop calendar: done tasks go after the open ones of the day, also in Mes's choice of what shows.
@@ -43,6 +44,10 @@ async function syncTests(browser){
   /* 3. transport failure as info */
   const lv = await p.evaluate(()=>{ SY.rtFails=0; SY.rtInfoAt=0; SY.rtWarnAt=0; const n=LOG.length; syncRtTrouble('CHANNEL_ERROR', new Error('channel error: transport failure')); return LOG.slice(n).map(e=>e.l+' '+e.m); });
   check('transport_failure_info', lv.length===1 && /^info /.test(lv[0]), lv);
+  // v0.44.0 (Enric's log of 4 December): just back from the background (or still hidden) the cut is not logged at all; three in a row still warn
+  const lq = await p.evaluate(()=>{ SY.rtFails=0; SY.rtInfoAt=0; SY.rtWarnAt=0; SY.shownAt=Date.now(); const n=LOG.length; syncRtTrouble('CHANNEL_ERROR', new Error('channel error: transport failure')); const one=LOG.slice(n).length;
+    syncRtTrouble('CHANNEL_ERROR', new Error('channel error: transport failure')); syncRtTrouble('CHANNEL_ERROR', new Error('channel error: transport failure')); const out={one, after:LOG.slice(n).map(e=>e.l+' '+e.m)}; SY.shownAt=0; SY.rtFails=0; return out; });
+  check('transport_failure_back_quiet', lq.one===0 && lq.after.length===1 && /^warn .*3 fallos seguidos/.test(lq.after[0]), lq);
 
   /* 4. Sheet held to what shows with the keyboard up */
   const sh = await p.evaluate(async()=>{ document.documentElement.classList.add('kbup'); document.documentElement.style.setProperty('--vvh', '416px');

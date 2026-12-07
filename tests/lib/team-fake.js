@@ -135,6 +135,9 @@ class Fake {
         let m=this.members.find(x=>x.email===em); if(m&&m.revoked&&Date.parse(m.revoked)<Date.now()-30*864e5) return this.err('tareas_team_removing'); if(m){ m.revoked=null; m.invited=this.ts(); if(a.name) m.name=a.name; } else { m={id:newId(), email:em, name:a.name||null, role:'member', quota:52428800, invited:this.ts(), revoked:null, last_access:null, user_id:null}; this.members.push(m); } return m.id; }
       case 'teamQuota': { if(!admin()) return this.err('tareas_team_admin_only'); const m=this.members.find(x=>x.id===a.id); if(m) m.quota=a.quota; return true; }
       case 'teamRevoke': { if(!admin()) return this.err('tareas_team_admin_only'); const m=this.members.find(x=>x.id===a.id); if(!m||m.role==='admin'||m.user_id===own) return this.err('tareas_team_not_removable'); m.revoked=m.revoked||new Date().toISOString(); return true; }
+      case 'teamDelete': { if(!admin()) return this.err('tareas_team_admin_only'); const m=this.members.find(x=>x.id===a.id); if(!m) return 'gone'; if(m.role==='admin'||m.user_id===own) return this.err('tareas_team_not_removable'); // 0021
+        if(!m.user_id){ this.members=this.members.filter(x=>x!==m); return 'deleted'; } if(!m.revoked) return this.err('tareas_team_active');
+        if(Date.parse(m.revoked)>=Date.now()-30*864e5) m.revoked=new Date(Date.now()-30*864e5-1000).toISOString(); return 'removing'; }
       case 'noticeSend': { if(!ok()) return this.err(RLS('team_notices').message); const r=a.row, to=r.recipient_id; if(to===own||!this.role(to)) return this.err('tareas_notice_bad_recipient');
         const last=this.notices.filter(n=>n.sender_id===own&&n.recipient_id===to&&n.task_ref===r.task_ref).map(n=>Date.parse(n.created)).sort((x,y)=>y-x)[0];
         if(this.notices.filter(n=>n.sender_id===own&&Date.parse(n.created)>Date.now()-3600e3).length>=20) return this.err('tareas_notice_too_many');
@@ -198,7 +201,7 @@ function fakeAdapter(){
     inboxList:()=>call('inboxList', {owner:owner()}), inboxTake:(ids, ts, o)=>call('inboxTake', {owner:owner(), ids, ts, o:o||null}), inboxClear:()=>call('inboxClear', {owner:owner()}),
     cryptoGet:()=>call('cryptoGet', {owner:owner()}), cryptoPut:row=>call('cryptoPut', {owner:owner(), row}), cryptoPatch:(own, match, patch)=>call('cryptoPatch', {owner:owner(), match, patch}),
     teamMe:()=>call('teamMe', {owner:owner()}), teamDir:()=>call('teamDir', {owner:owner()}), teamList:()=>call('teamList', {owner:owner()}),
-    teamInvite:(email, name)=>call('teamInvite', {owner:owner(), email, name}), teamQuota:(id, quota)=>call('teamQuota', {owner:owner(), id, quota}), teamRevoke:id=>call('teamRevoke', {owner:owner(), id}),
+    teamInvite:(email, name)=>call('teamInvite', {owner:owner(), email, name}), teamQuota:(id, quota)=>call('teamQuota', {owner:owner(), id, quota}), teamRevoke:id=>call('teamRevoke', {owner:owner(), id}), teamDelete:id=>call('teamDelete', {owner:owner(), id}),
     noticeSend:row=>call('noticeSend', {owner:owner(), row}), noticeList:uid=>call('noticeList', {owner:owner(), uid}), noticeMark:(id, patch)=>call('noticeMark', {owner:owner(), id, patch}), noticeSent:(uid, since, cols)=>call('noticeSent', {owner:owner(), uid, since, cols:cols||TEAM_SENT_COLS}), noticeFollow:(uid, ids)=>call('noticeFollow', {owner:owner(), uid, ids}),
     feedbackSend:row=>call('feedbackSend', {owner:owner(), row}), feedbackList:()=>call('feedbackList', {owner:owner()}), feedbackMark:(id, status)=>call('feedbackMark', {owner:owner(), id, status})
   };

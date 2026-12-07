@@ -7,7 +7,8 @@ require('./lib/out.js'); // outputs (screenshots, downloads) go to tests/out
 //     removing the access blocks reads and writes at once; admin-only functions; the Auth hook; the directory (names, emails, keys);
 //     notices (4 hours per task and person, recipient checks, who reads and marks); feedback (only the admin reads it); the storage
 //     quota; the removal after 30 days (never an admin or an active member, logged); a fresh project whose first account becomes the
-//     admin. Then all.sql twice and check.sql all OK.
+//     admin. 0021: deleting at once (an invitation nobody used, or someone who signed in once removed; never the admin).
+//     Then all.sql twice and check.sql all OK.
 //  2. send-reminders under Deno against a fake PostgREST and Storage: the push of a notice («Enric te ha enviado una tarea») and of a
 //     suggestion («Nueva sugerencia»), each once, nothing of the content; reminders of an account without access not sent; the removal
 //     after 30 days (files through the Storage API first, then the rows); before 0013 nothing of this runs and the rest works.
@@ -189,6 +190,32 @@ async function sqlTests(){
     && left.t===0 && left.k===0 && left.n===0 && left.f===0 && left.u===0 && left.m===2 && left.e===1 && left.l===2, {early, earlyRm, due, adminRm, rmS, rmP, left});
   const fresh = await as(E, () => tryq(`select public.tareas_team_invite('susana@example.com') id`));
   check('sql_invite_after_removal', fresh.rows && fresh.rows[0].id!==sid && (await q(`select revoked is null and user_id is null a from public.team_members where lower(email) = 'susana@example.com'`))[0].a, fresh);
+  // 0021 (v0.44.0): deleting at once. Run twice; only the admin; never the admin; an invitation nobody used goes at once (revoked or
+  // not); someone who signed in only once removed, and then the 30 days are brought forward for send-reminders; no such member: 'gone'
+  const m21 = rd('0021_team_delete.sql'); check('sql_0021_no_drop', !/\bdrop\b/i.test(m21), m21.match(/.*\bdrop\b.*/gi));
+  err = null; try { await db.exec(m21); await db.exec(m21); } catch(e){ err = e.message; } check('sql_0021_twice', !err, err);
+  const T='00000000-0000-4000-8000-0000000000e5';
+  await db.exec(`insert into auth.users (id, email, email_confirmed_at, created_at, raw_user_meta_data) values ('${T}', 'tomas@example.com', now(), now(), '{"full_name":"Tomás"}')`);
+  await as(E, () => q(`select public.tareas_team_invite('tomas@example.com')`)); await me(T); const tmid = (await q(`select id from public.team_members where user_id = '${T}'`))[0].id;
+  await db.exec(`insert into public.projects (id, owner_id, name, modified) values ('pt1', '${T}', 'e1:p', now())`);
+  const fid = fresh.rows[0].id, logN = async ev => (await q(`select count(*)::int n from public.team_log where event = '${ev}'`))[0].n;
+  const dStranger = await as(X, () => tryq(`select public.tareas_team_delete('${fid}') r`)), dSelf = await as(E, () => tryq(`select public.tareas_team_delete('${eid}') r`));
+  const dActive = await as(E, () => tryq(`select public.tareas_team_delete('${tmid}') r`)), l0 = await logN('deleted');
+  const dInv = await as(E, () => tryq(`select public.tareas_team_delete('${fid}') r`)), invLeft = (await q(`select count(*)::int n from public.team_members where id = '${fid}'`))[0].n;
+  const dGone = await as(E, () => tryq(`select public.tareas_team_delete('${fid}') r`));
+  await as(E, () => q(`select public.tareas_team_revoke('${tmid}')`)); const rv0 = (await q(`select revoked from public.team_members where id = '${tmid}'`))[0].revoked;
+  const dT = await as(E, () => tryq(`select public.tareas_team_delete('${tmid}') r`)), rv1 = (await q(`select revoked from public.team_members where id = '${tmid}'`))[0].revoked;
+  const dT2 = await as(E, () => tryq(`select public.tareas_team_delete('${tmid}') r`)), rv2 = (await q(`select revoked from public.team_members where id = '${tmid}'`))[0].revoked;
+  const req = await q(`select detail from public.team_log where event = 'delete_requested'`), due21 = await q(`select member_id from public.tareas_team_to_remove()`);
+  const reinvT = await as(E, () => tryq(`select public.tareas_team_invite('tomas@example.com')`)), rmT = (await q(`select public.tareas_team_remove('${tmid}') r`))[0].r;
+  const tLeft = (await q(`select (select count(*) from public.team_members where id = '${tmid}')::int m, (select count(*) from auth.users where id = '${T}')::int u, (select count(*) from public.projects where owner_id = '${T}')::int p`))[0];
+  const g21 = (await q(`select has_function_privilege('authenticated', 'public.tareas_team_delete(uuid)', 'EXECUTE') a, has_function_privilege('anon', 'public.tareas_team_delete(uuid)', 'EXECUTE') b`))[0];
+  check('sql_0021_rules', /tareas_team_admin_only/.test(dStranger.error||'') && /not_removable/.test(dSelf.error||'') && /tareas_team_active/.test(dActive.error||'') && g21.a && !g21.b,
+    {dStranger, dSelf, dActive, g21});
+  check('sql_0021_invitation', dInv.rows && dInv.rows[0].r==='deleted' && invLeft===0 && await logN('deleted')===l0+1 && dGone.rows && dGone.rows[0].r==='gone', {dInv, invLeft, dGone});
+  check('sql_0021_signed_in', dT.rows && dT.rows[0].r==='removing' && Date.parse(rv1)<Date.now()-30*864e5 && Date.parse(rv1)>Date.now()-30*864e5-60e3 && dT2.rows[0].r==='removing' && +new Date(rv2)===+new Date(rv1)
+    && req.length===1 && Math.abs(Date.parse(req[0].detail.revoked)-new Date(rv0))<2 && due21.some(x=>x.member_id===tmid) && /tareas_team_removing/.test(reinvT.error||'') && rmT && !rmT.skipped && rmT.projects===1
+    && tLeft.m===0 && tLeft.u===0 && tLeft.p===0, {dT, rv0, rv1, dT2, rv2, req, due21, reinvT, rmT, tLeft});
   await db.close();
   // A fresh project: no account when it runs; the first one to sign in is the admin, the hook lets only that first one in
   db = await pgSetup(); for(const f of MIGS) await db.exec(strip(rd(f))); await db.exec(mig);
@@ -413,7 +440,7 @@ async function appTests(browser){
   const sid = fake.members.find(m=>m.email==='susana@example.com').id;
   await ep.click('[data-act=tmMember][data-id="'+sid+'"]'); await sheetIn(ep);
   const ms = await ep.evaluate(()=>document.querySelector('#sheet .msheet').textContent);
-  check('E_member_sheet', /susana@example\.com/.test(ms) && /CifradoActivado/.test(ms) && /Almacenamiento0 MB de 50 MB/.test(ms) && /Quitar acceso/.test(ms) && !/Revisar presupuesto/.test(ms), ms);
+  check('E_member_sheet', /susana@example\.com/.test(ms) && /CifradoActivado/.test(ms) && /Almacenamiento0 MB de 50 MB/.test(ms) && /Quitar acceso/.test(ms) && !/Borrar ahora|Anular invitación/.test(ms) && !/Revisar presupuesto/.test(ms), ms);
   await shot(ep, 'desk-miembro');
   await ep.click('#sheet [data-mq]'); await until(ep, ()=>!!document.querySelector('.pm.open'));
   await ep.evaluate(()=>{ const b=[...document.querySelectorAll('.pm.open .pm-item, .pm.open [role=menuitem], .pm.open button')].find(x=>/^100 MB/.test(x.textContent.trim())); b&&b.click(); });
@@ -434,16 +461,41 @@ async function appTests(browser){
   // The member sheet of a removed member: when the data go, and Invitar de nuevo
   await ep.click('[data-act=tmMember][data-id="'+sid+'"]'); await sheetIn(ep);
   const rm = await ep.evaluate(()=>document.querySelector('#sheet .msheet').textContent);
-  check('E_removed_sheet', /Sin acceso desde el \d+ de [a-z]+\. Sus datos se borran el \d+ de [a-z]+\./.test(rm) && /Invitar de nuevo/.test(rm), rm);
+  check('E_removed_sheet', /Sin acceso desde el \d+ de [a-z]+( de \d{4})?\. Sus datos se borran el \d+ de [a-z]+( de \d{4})?\./.test(rm) && /Invitar de nuevo/.test(rm) && /Borrar ahora/.test(rm), rm);
   await ep.evaluate(()=>closeSheet()); await settled(ep);
   // More than 30 days later the data are being deleted: no Invitar de nuevo, and the server refuses an invitation meanwhile
   fake.members.find(m=>m.id===sid).revoked=new Date(Date.now()-31*864e5).toISOString(); await ep.evaluate(()=>teamListLoad(true));
   await ep.click('[data-act=tmMember][data-id="'+sid+'"]'); await sheetIn(ep);
   const rm2 = await ep.evaluate(()=>document.querySelector('#sheet .msheet').textContent);
-  check('E_removing_sheet', /Se está borrando\. Invítale de nuevo cuando termine\./.test(rm2) && !/Invitar de nuevo/.test(rm2), rm2);
+  check('E_removing_sheet', /Se está borrando\. Invítale de nuevo cuando termine\./.test(rm2) && !/Invitar de nuevo|Borrar ahora/.test(rm2), rm2);
   await ep.evaluate(()=>closeSheet()); await settled(ep);
   await ep.evaluate(()=>{ toast(''); return teamReinvite({email:'susana@example.com'}); });
   check('E_removing_invite', await ep.evaluate(()=>document.getElementById('toastText').textContent)==='Se está borrando. Invítale de nuevo cuando termine' && !!fake.members.find(m=>m.id===sid).revoked);
+  // v0.44.0 (0021, Enric, 1 December): deleting at once. An invitation nobody used: «Anular invitación» instead of «Quitar acceso», and it
+  // leaves the list now
+  const tid = await ep.evaluate(async()=>{ const id=await SY.remote.teamInvite('tomas@example.com', 'Tomás'); await teamListLoad(true); return id; });
+  await ep.click('[data-act=tmMember][data-id="'+tid+'"]'); await sheetIn(ep);
+  const ts1 = await ep.evaluate(()=>document.querySelector('#sheet .msheet').textContent);
+  check('E_invite_sheet', /Anular invitación/.test(ts1) && !/Quitar acceso|Borrar ahora/.test(ts1), ts1);
+  await ep.click('#sheet [data-x=delete]');
+  check('E_cancel_alert', await until(ep, ()=>!!document.querySelector('#asheet.on')&&/deja de valer y sale de la lista/.test(document.querySelector('#asheet').textContent)), await ep.evaluate(()=>document.querySelector('#asheet').textContent));
+  await shot(ep, 'desk-anular-invitacion');
+  await ep.evaluate(()=>{ const b=[...document.querySelectorAll('#asheet.on button')].find(x=>x.textContent.trim()==='Anular invitación'); b.click(); });
+  check('E_invite_deleted', await until(ep, ()=>!!TM.list&&!TM.list.some(m=>m.email==='tomas@example.com')) && !fake.members.some(m=>m.email==='tomas@example.com') && await ep.evaluate(()=>document.getElementById('toastText').textContent)==='Invitación anulada', fake.members.map(m=>m.email));
+  await settled(ep); es = await sec(ep); check('E_list_without_invite', !es.some(c=>/^Tomás/.test(c)), es);
+  // Someone who signed in, access removed 2 days ago: «Borrar ahora» brings the 30 days forward, and the list says «Borrando»
+  fake.members.find(m=>m.id===sid).revoked=new Date(Date.now()-2*864e5).toISOString(); await ep.evaluate(()=>teamListLoad(true));
+  await ep.click('[data-act=tmMember][data-id="'+sid+'"]'); await sheetIn(ep); await ep.click('#sheet [data-x=delete]');
+  check('E_delete_alert', await until(ep, ()=>!!document.querySelector('#asheet.on')&&/No se puede deshacer, ni recuperar sus datos/.test(document.querySelector('#asheet').textContent)), await ep.evaluate(()=>document.querySelector('#asheet').textContent));
+  await shot(ep, 'desk-borrar-ahora');
+  await ep.evaluate(()=>{ const b=[...document.querySelectorAll('#asheet.on button')].find(x=>x.textContent.trim()==='Borrar'); b.click(); });
+  check('E_deleting', await until(ep, ()=>/Se están borrando los datos de Susana Gil/.test(document.getElementById('toastText').textContent)) && Date.parse(fake.members.find(m=>m.id===sid).revoked)<Date.now()-30*864e5, fake.members.find(m=>m.id===sid));
+  await settled(ep); es = await sec(ep); check('E_list_deleting', es.some(c=>/^Susana Gil/.test(c)&&/Borrando/.test(c)), es);
+  // The server refuses to delete someone who signed in and still has access (the app offers only «Quitar acceso» there)
+  fake.members.push({id:'m-activo', email:'activo@example.com', name:'Activo', role:'member', quota:52428800, invited:fake.ts(), revoked:null, last_access:null, user_id:'00000000-0000-4000-8000-00000000a0a0'});
+  const actDel = await ep.evaluate(async()=>{ try{ return await SY.remote.teamDelete('m-activo'); }catch(e){ return e.message; } });
+  const goneDel = await ep.evaluate(async()=>{ try{ return await SY.remote.teamDelete('no-existe'); }catch(e){ return e.message; } });
+  check('E_delete_rules', /tareas_team_active/.test(actDel) && goneDel==='gone', {actDel, goneDel}); fake.members=fake.members.filter(m=>m.id!=='m-activo');
   // The admin cannot remove himself: no button, and the server says no
   const selfRm = await ep.evaluate(async id=>{ try{ await SY.remote.teamRevoke(id); return 'done'; }catch(e){ return e.message; } }, fake.members.find(m=>m.role==='admin').id);
   check('E_not_self', /not_removable/.test(selfRm), selfRm);

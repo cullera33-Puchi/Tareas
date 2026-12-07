@@ -204,6 +204,7 @@ function supabaseRemote(cfg){
     async teamInvite(email, name){ const {data, error}=await db().rpc('tareas_team_invite', {p_email:email, p_name:name}); if(error) throw error; return data; },
     async teamQuota(id, quota){ const {error}=await db().rpc('tareas_team_quota', {p_id:id, p_quota:quota}); if(error) throw error; },
     async teamRevoke(id){ const {error}=await db().rpc('tareas_team_revoke', {p_id:id}); if(error) throw error; },
+    async teamDelete(id){ const {data, error}=await db().rpc('tareas_team_delete', {p_id:id}); if(error) throw error; return data; }, // 0021: 'deleted', 'removing' or 'gone'
     // «Avisar a…»: inserted without reading it back; the server's «too soon» comes as an error whose details say until when
     async noticeSend(row){ const {error}=await db().from('team_notices').insert(row); if(error) throw error; },
     async noticeList(uid){ return rows(await db().from('team_notices').select('id,sender_id,payload,created').eq('recipient_id', uid).is('taken', null).is('dismissed', null).order('created', {ascending:true}).limit(200)); },
@@ -441,7 +442,7 @@ function syncRun(reason){
     if(ok==='other'){ SY.status='other'; SY.error=''; syncPaint(); syncOtherAsk(); return false; }
     if(ok==='denied'){ SY.status='denied'; SY.error=''; syncPaint(); teamDeniedPaint(); return false; } // decision 63b
     if(ok==='needkey'){ SY.status='needkey'; SY.error=''; syncPaint(); teamAskKey(); return false; } // decision 71.1
-    if(ok){ SY.status='ok'; SY.error=''; pushFlush(); attFlushSoon(0); syncResubscribe(); cryptoResume(); teamAfter(); } syncPaint(); if(SY.again) syncChanged(true); return !!ok; }, e=>{
+    if(ok){ SY.status='ok'; SY.error=''; pushFlush(); attFlushSoon(0); syncResubscribe(); cryptoResume(); teamAfter(); sweepAfterSync(); } syncPaint(); if(SY.again) syncChanged(true); return !!ok; }, e=>{
     SY.running=false;
     // v0.37.1: an expired or missing token (a 401, «JWT expired», «permission denied for function», or a refusal of the row rules while the
     // token is not fresh) is no lost access: the session is refreshed and the pass repeated once, quietly. A second failure goes on as usual
@@ -479,8 +480,9 @@ function syncTopic(uid){ return 'tareas-'+uid+'-'+(++SYNC_TOPIC_N); }
    minutes at most). A token that has expired: the session is refreshed and the channel made again with the new one */
 function syncRtTrouble(st, err){ const m=st+(err?' '+(err.message||err):''); SY.rtFails=(SY.rtFails||0)+1;
   const token=/JWT|token.*expired/i.test(m), normal=token||document.visibilityState==='hidden'||/\b(1000|1001|1005|1006)\b|heartbeat|timeout|TIMED_OUT|closed|No channels|transport failure/i.test(m);
+  const away=document.visibilityState==='hidden'||Date.now()-(SY.shownAt||0)<15e3; // v0.44.0: the socket iOS dropped in the background; the «vuelta» pass already says the app came back
   if(!normal||SY.rtFails>=3){ if(Date.now()-(SY.rtWarnAt||0)>600e3){ SY.rtWarnAt=Date.now(); log('warn','Tiempo real: '+m+(SY.rtFails>=3?' ('+SY.rtFails+' fallos seguidos)':'')); } }
-  else if(Date.now()-(SY.rtInfoAt||0)>60e3){ SY.rtInfoAt=Date.now(); log('info','Tiempo real: '+m); }
+  else if(!away&&Date.now()-(SY.rtInfoAt||0)>60e3){ SY.rtInfoAt=Date.now(); log('info','Tiempo real: '+m); }
   if(token) syncRtHeal(); }
 // At most once every 5 minutes: realtime retries every few seconds, and a refusal that keeps coming must not become a refresh every few seconds
 function syncRtHeal(){ if(SY.rtHealing||!SY.user||!SY.remote.ensureSession||Date.now()-(SY.rtHealAt||0)<300e3) return; SY.rtHealing=true; SY.rtHealAt=Date.now();
@@ -531,7 +533,7 @@ function syncBoot(){
   SY={remote, user:st.user||null, status:'idle', error:'', ready:false, running:false, again:false, runP:null, timer:0, retry:0, pending:0, unsub:null, rt:[], rtT:0, quiet:false, lastSync:st.lastSync||null, initP:null, authBound:false};
   window.addEventListener('online', ()=>{ SY.retry=0; UQ.retry=0; if(!SY.ready) syncInit(); else syncRun('conexión'); }); // the run uploads the attachments waiting (attFlush) once it reaches the server
   window.addEventListener('offline', ()=>syncStatus('offline'));
-  document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible' && SY.user) syncRun('vuelta'); });
+  document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState!=='visible') return; SY.shownAt=Date.now(); if(SY.user) syncRun('vuelta'); });
   setInterval(()=>{ if(onSettings() && SY.user && !busyEditing()) render(); }, 6e4); // "hace 3 min" stays true
   cryptoBoot(); teamBoot(); syncInit(); if(onSettings()) render(); }
 async function syncSignIn(){ if(!SY) return; if(!navigator.onLine){ toast('Sin conexión'); return; }
